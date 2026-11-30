@@ -279,6 +279,29 @@ export interface BotChannelSpec {
     /** Distribution name as the user would type it, e.g. "lark-oapi". */
     packageLabel: string
   }
+  /**
+   * Non-secret settings to render as plain text inputs, in order.
+   *
+   * For a channel whose setup needs more than two credentials -- Pumble needs a
+   * public app id alongside its two secrets -- so that a user can complete setup
+   * from the panel instead of editing config.json. A channel that declares none
+   * renders nothing and is unaffected.
+   *
+   * ``required`` marks a field the channel cannot start without, so the panel can
+   * say so rather than leaving the user to infer it from a status badge that
+   * never turns green.
+   *
+   * ``configKey`` is the config path the field writes, so its ``<SettingRef>``
+   * chip links to this control rather than degrading to a CLI popover.
+   */
+  identifiers?: {
+    key: string
+    label: string
+    description: string
+    placeholder?: string
+    required?: boolean
+    configKey?: string
+  }[]
   /** API calls. */
   getConfig: () => Promise<BotChannelConfigData>
   saveConfig: (body: Partial<BotChannelConfigSave>) => Promise<{ ok: boolean; restart_required: boolean; verify_warning: string }>
@@ -306,6 +329,8 @@ type Draft = {
   session_folder_on: boolean
   /** Folder name, kept while the toggle is off so turning it back on restores it. */
   session_folder: string
+  /** Non-secret identifier values, keyed as the save endpoint expects. */
+  identifiers: Record<string, string>
 }
 
 function draftFrom(c: BotChannelConfigData): Draft {
@@ -326,6 +351,9 @@ function draftFrom(c: BotChannelConfigData): Draft {
     // until someone asks for it.
     show_thinking: !!c.show_thinking,
     soft_threshold_pct: String(c.soft_threshold_pct),
+    // Seeded by the caller, which knows which keys this channel declares; the
+    // builder cannot, because the spec is not in scope here.
+    identifiers: {},
     voice_replies: !!c.voice_replies,
     allow_forum: !!c.allow_forum,
     allowed_forum_chat_ids: [...(c.allowed_forum_chat_ids ?? [])],
@@ -385,6 +413,21 @@ function connectionHint(spec: BotChannelSpec, config: BotChannelConfigData): str
   if (config.bot_token_set && (config.bot_id_set ?? true) && config.enabled && config.allowed_user_ids.length === 0 && !config.allow_all_users) {
     return spec.emptyAllowlistHint
   }
+  // A required identifier left blank is otherwise a SILENT dead end: both
+  // credentials read as set, the allow-list is populated, and nothing on the
+  // panel says why the badge never turns green. Named so the user knows which
+  // field to fill, and parameterised on the label so a channel adopting the slot
+  // adds no translation key of its own.
+  for (const field of spec.identifiers ?? []) {
+    if (!field.required) continue
+    const raw = (config as unknown as Record<string, unknown>)[field.key]
+    if (typeof raw !== 'string' || !raw.trim()) {
+      return i18nT('pages.settings.botChannelPanel.required_identifier_missing', {
+        channel: spec.name,
+        label: field.label,
+      })
+    }
+  }
   return ''
 }
 
@@ -436,7 +479,18 @@ export function BotChannelPanel({ spec }: { spec: BotChannelSpec }) {
   useEffect(() => {
     if (data && syncArmed.current) {
       syncArmed.current = false
-      setDraft(draftFrom(data))
+      const seeded = draftFrom(data)
+      // Read each declared identifier off the response by its own key. Done here
+      // rather than in `draftFrom` because only the spec knows which keys this
+      // channel has, and `draftFrom` is shared by every channel.
+      for (const field of spec.identifiers ?? []) {
+        // Cast confined to this line: the shared response type deliberately does
+        // NOT carry an index signature, because adding one makes every channel's
+        // concrete config type fail to satisfy it.
+        const raw = (data as unknown as Record<string, unknown>)[field.key]
+        seeded.identifiers[field.key] = typeof raw === 'string' ? raw : ''
+      }
+      setDraft(seeded)
       setBotToken(''); setBotClear(false)
       setBotId(''); setBotIdClear(false)
     }
@@ -537,6 +591,17 @@ export function BotChannelPanel({ spec }: { spec: BotChannelSpec }) {
       if (botIdClear) payload.bot_id_clear = true
       else if (botId.trim()) payload.bot_id = botId.trim()
     }
+    if (spec.identifiers?.length) {
+      // Top-level keys, trimmed, and sent even when blank: clearing a field must
+      // be able to clear it, so omitting empties would make an identifier
+      // unremovable through the UI once set.
+      for (const field of spec.identifiers) {
+        // Same confined cast as the read side, for the same reason.
+        ;(payload as unknown as Record<string, unknown>)[field.key] = (
+          draft.identifiers[field.key] ?? ''
+        ).trim()
+      }
+    }
     saveMut.mutate(payload)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `spec` is excluded on purpose: the owning panel rebuilds it on every render (a module const cannot hold localised copy), and the fields read here are the channel's CAPABILITY flags, which are the same shape on every rebuild for a mounted panel. Listing it would recreate this handler every render while changing nothing it computes, and the spec's contract is that it appears in no dependency array.
   }, [draft, botToken, botClear, botId, botIdClear, saveMut])
@@ -630,6 +695,27 @@ export function BotChannelPanel({ spec }: { spec: BotChannelSpec }) {
             onChange={v => upd({ enabled: v })}
             disabled={ro}
           />
+          {/* Identifiers come BEFORE the secrets: they answer "which app is this"
+              (Pumble's app id is the handshake URL's own path segment), and a
+              credential only means anything once that is settled. A channel that
+              declares none renders nothing here. */}
+          {spec.identifiers?.map(field => (
+            <SettingsInput
+              key={`ident-${field.key}-${formKey}`}
+              // The marker is appended here rather than baked into each label
+              // string so that "required" stays a property of the FIELD, not of
+              // eleven translations that could disagree with it.
+              label={field.required
+                ? `${field.label} ${i18nT('pages.settings.botChannelPanel.required_marker')}`
+                : field.label}
+              description={field.description}
+              placeholder={field.placeholder}
+              value={draft.identifiers[field.key] ?? ''}
+              onChange={v => upd({ identifiers: { ...draft.identifiers, [field.key]: v } })}
+              disabled={ro}
+              configKey={field.configKey}
+            />
+          ))}
           {spec.secondCredential && (
             <SecretField
               key={`botid-${formKey}`}

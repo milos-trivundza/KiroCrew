@@ -17901,6 +17901,7 @@
       "weixin": "微信",
       "whatsapp": "WhatsApp",
       "feishu": "Feishu",
+      "pumble": "Pumble",
       "working_directory": "工作目录",
       "wsl2": "WSL2",
       "wsl2_no_distros": "未安装任何 WSL2 发行版",
@@ -18293,6 +18294,8 @@
         "downloaded_and_verified_installs_on_quit": "已下载并验证。它将在你退出应用时安装，在此之前不会重启。"
       },
       "botChannelPanel": {
+        "required_marker": "（必填）",
+        "required_identifier_missing": "未设置{{label}}，因此 {{channel}} 频道无法启动。请在下方填写，然后重启网关。",
         "allowed_user_ids": "允许的用户 ID",
         "behavior": "行为",
         "bot_token": "{{channel}} 机器人令牌",
@@ -20350,6 +20353,22 @@
         "group_empty_hint": "已开启群聊但未列出任何 chat_id，因此不会服务任何群。请添加一个 chat_id，或关闭该开关。",
         "guide_body": "在飞书开放平台控制台创建一个<mono>自建应用</mono>，打开<mono>凭证与基础信息</mono>页面获取 <mono>App ID</mono> 和 <mono>App Secret</mono>，并把两者粘贴到下方。然后启用<mono>长连接</mono>事件模式，并订阅 <mono>im.message.receive_v1</mono>。每位成员的 <mono>open_id</mono> 填入白名单。该渠道还需要它的可选依赖：在运行网关的环境中执行 <mono>pip install \"lark-oapi>=1.4,<2\"</mono>，然后重启网关。",
         "open_developer_console": "打开飞书开放平台控制台"
+      },
+      "pumblePanel": {
+        "description": "通过工作区中的机器人，在 Pumble 中与你的代理聊天。Kiro Crew 通过出站 WebSocket 主动连接 Pumble，因此无需设置公网地址或开放端口。",
+        "token_label": "Pumble 机器人令牌",
+        "token_description": "安装应用后显示（PUMBLE_ACCESS_TOKEN）。请使用机器人令牌，而不是用户令牌。令牌很长，请完整复制。",
+        "token_placeholder": "粘贴机器人令牌",
+        "app_key_label": "应用密钥（App key）",
+        "app_key_description": "创建应用时与 App ID 一起显示（PUMBLE_APP_KEY）。",
+        "app_key_placeholder": "粘贴 App key",
+        "app_id_label": "应用 ID（App ID）",
+        "app_id_description": "创建应用时显示（PUMBLE_APP_ID）。不是机密。",
+        "app_id_placeholder": "粘贴 App ID",
+        "allowlist_description": "允许给机器人发消息的 Pumble 用户 ID。留空 = 全部拒绝（失败关闭）：工作区里的任何人都能访问已安装的应用，因此这份列表把机器人限制在你指定的人。",
+        "empty_allowlist_hint": "尚未允许任何用户 ID，因此机器人会忽略所有消息。在下方添加你的 Pumble 用户 ID。",
+        "guide_body": "在 Pumble 中，用设置指南里的 Kiro Crew 清单创建应用。复制显示的 <mono>App ID</mono> 和 <mono>App key</mono>，然后安装应用并复制<mono>机器人令牌</mono>。将三者都粘贴到下方，并把你的 Pumble <mono>用户 ID</mono> 加入允许列表。",
+        "open_workspace": "打开 Pumble"
       },
       "webexPanel": {
         "access": "访问",

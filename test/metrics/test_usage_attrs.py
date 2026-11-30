@@ -83,6 +83,7 @@ def test_origin_values_are_pinned():
         "weixin",
         "imessage",
         "feishu",
+        "pumble",
         "unified",
         "dashboard",
         "cli",
@@ -91,8 +92,8 @@ def test_origin_values_are_pinned():
         "internal",
         "other",
     )
-    assert len(ua.ORIGIN_VALUES) == 17
-    assert tuple(CHANNEL_SESSION_NAMESPACES) == ua.ORIGIN_VALUES[:11]
+    assert len(ua.ORIGIN_VALUES) == 18
+    assert tuple(CHANNEL_SESSION_NAMESPACES) == ua.ORIGIN_VALUES[:12]
 
 
 def test_every_session_source_label_has_an_origin_and_a_kind():

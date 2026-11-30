@@ -18,6 +18,7 @@ from kiro_crew.discord.transport import DISCORD_CAPABILITIES
 from kiro_crew.feishu.transport import FEISHU_CAPABILITIES
 from kiro_crew.imessage.transport import IMESSAGE_CAPABILITIES
 from kiro_crew.messaging.transport import TransportCapabilities
+from kiro_crew.pumble.transport import PUMBLE_CAPABILITIES
 from kiro_crew.slack.transport import SLACK_CAPABILITIES
 from kiro_crew.teams.transport import TEAMS_CAPABILITIES
 from kiro_crew.telegram.transport import TELEGRAM_CAPABILITIES
@@ -40,6 +41,7 @@ CHANNELS: dict[str, TransportCapabilities] = {
     "iMessage": IMESSAGE_CAPABILITIES,
     "WhatsApp": WHATSAPP_CAPABILITIES,
     "Feishu": FEISHU_CAPABILITIES,
+    "Pumble": PUMBLE_CAPABILITIES,
 }
 
 #: The doc's row label -> the capability field it prints.

@@ -392,6 +392,7 @@ class TestSessionResumeIsDeclaredOnlyWhereItIsHonoured:
     def test_no_other_transport_declares_it(self) -> None:
         from kiro_crew.feishu.transport import FEISHU_CAPABILITIES
         from kiro_crew.imessage.transport import IMESSAGE_CAPABILITIES
+        from kiro_crew.pumble.transport import PUMBLE_CAPABILITIES
         from kiro_crew.slack.transport import SLACK_CAPABILITIES
         from kiro_crew.teams.transport import TEAMS_CAPABILITIES
         from kiro_crew.webex.transport import WEBEX_CAPABILITIES
@@ -408,6 +409,7 @@ class TestSessionResumeIsDeclaredOnlyWhereItIsHonoured:
             "imessage": IMESSAGE_CAPABILITIES,
             "whatsapp": WHATSAPP_CAPABILITIES,
             "feishu": FEISHU_CAPABILITIES,
+            "pumble": PUMBLE_CAPABILITIES,
         }
         claiming = [name for name, caps in others.items() if caps.supports_session_resume]
         assert claiming == [], (

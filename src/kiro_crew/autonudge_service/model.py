@@ -360,6 +360,7 @@ _CHANNEL_KEY_PREFIXES = (
     "weixin:",
     "imessage:",
     "feishu:",
+    "pumble:",
     "unified:",
 )
 

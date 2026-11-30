@@ -1683,6 +1683,7 @@ CHANNEL_SESSION_NAMESPACES: tuple[str, ...] = (
     "weixin",
     "imessage",
     "feishu",
+    "pumble",
     "unified",
 )
 

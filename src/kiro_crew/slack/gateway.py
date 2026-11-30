@@ -115,6 +115,9 @@ from kiro_crew.config.loader import (
     CRED_MICROSOFT_APP_PASSWORD,
     CRED_MICROSOFT_APP_TENANT_ID,
     CRED_OWNER_ID,
+    CRED_PUMBLE_ACCESS_TOKEN,
+    CRED_PUMBLE_APP_ID,
+    CRED_PUMBLE_APP_KEY,
     CRED_SLACK_APP_TOKEN,
     CRED_SLACK_BOT_TOKEN,
     CRED_TELEGRAM_BOT_TOKEN,
@@ -851,6 +854,11 @@ class GatewayOrchestrator:
     _feishu_allowed_open_ids: list[str]
     _feishu_allow_group: bool
     _feishu_allowed_group_ids: list[str]
+    _pumble_app_id: str
+    _pumble_app_key: str
+    _pumble_access_token: str
+    _pumble_allowed_user_ids: list[str]
+    _pumble_enabled: bool
     _discord_bot_token: str
     _discord_enabled: bool
     _discord_allowed_user_ids: list[str]
@@ -1176,6 +1184,7 @@ class GatewayOrchestrator:
     _hoist_weixin = _channel_boot._hoist_weixin
     _hoist_whatsapp = _channel_boot._hoist_whatsapp
     _hoist_feishu = _channel_boot._hoist_feishu
+    _hoist_pumble = _channel_boot._hoist_pumble
     _hoist_discord = _channel_boot._hoist_discord
     _hoist_webex = _channel_boot._hoist_webex
     _hoist_imessage = _channel_boot._hoist_imessage

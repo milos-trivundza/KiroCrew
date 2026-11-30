@@ -384,6 +384,12 @@ from kiro_crew.config.sections_limits import (  # noqa: F401
     _limit_int,
     parse_autocompact_pct,
 )
+from kiro_crew.config.sections_pumble import (  # noqa: F401
+    PUMBLE_ACTIVATIONS,
+    PumbleConfig,
+    _pumble_activation,
+    _pumble_channel_activation,
+)
 from kiro_crew.config.sections_session import (  # noqa: F401
     DEFAULT_KIRO_TEMPLATE,
     STAR_ORDER_MAX,
@@ -557,6 +563,7 @@ _OWNERS = (
     "kiro_crew.config.sections_slack",
     "kiro_crew.config.sections_channels",
     "kiro_crew.config.sections_telegram",
+    "kiro_crew.config.sections_pumble",
     "kiro_crew.config.sections_stt",
     "kiro_crew.config.sections_browser",
     "kiro_crew.config.sections_decisions",

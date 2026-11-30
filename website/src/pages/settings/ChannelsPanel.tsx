@@ -8,6 +8,7 @@ import { TelegramLogo } from '../../components/TelegramLogo'
 import { WebexIcon } from '../../components/WebexIcon'
 import { WeComLogo } from '../../components/WeComLogo'
 import { FeishuLogo } from '../../components/FeishuLogo'
+import { PumbleLogo } from '../../components/PumbleLogo'
 import { TeamsIcon } from '../../components/TeamsIcon'
 import { WeixinLogo } from '../../components/WeixinLogo'
 import { IMessageIcon } from '../../components/IMessageIcon'
@@ -18,6 +19,7 @@ import { TelegramPanel } from './TelegramPanel'
 import { WebexPanel } from './WebexPanel'
 import { WeComPanel } from './WeComPanel'
 import { FeishuPanel } from './FeishuPanel'
+import { PumblePanel } from './PumblePanel'
 import { ChannelDisabledPanel } from './ChannelDisabledPanel'
 import { TeamsPanel } from './TeamsPanel'
 import { WeixinPanel } from './WeixinPanel'
@@ -51,6 +53,7 @@ const CHANNELS: ChannelEntry[] = [
   { key: 'webex', name: 'Webex', logo: <WebexIcon size={20} />, queryKey: 'webex-config', getConfig: () => api.getWebexConfig(), Panel: WebexPanel },
   { key: 'wecom', name: 'WeCom', logo: <WeComLogo size={20} />, queryKey: 'wecom-config', getConfig: () => api.getWeComConfig(), Panel: WeComPanel },
   { key: 'feishu', name: 'Feishu', logo: <FeishuLogo size={20} />, queryKey: 'feishu-config', getConfig: () => api.getFeishuConfig(), Panel: FeishuPanel },
+  { key: 'pumble', name: 'Pumble', logo: <PumbleLogo size={20} />, queryKey: 'pumble-config', getConfig: () => api.getPumbleConfig(), Panel: PumblePanel },
   { key: 'teams', name: 'Microsoft Teams', logo: <TeamsIcon size={20} />, queryKey: 'teams-config', getConfig: () => api.getTeamsConfig(), Panel: TeamsPanel },
   { key: 'weixin', name: 'WeChat', logo: <WeixinLogo size={20} />, queryKey: 'weixin-config', getConfig: () => api.getWeixinConfig(), Panel: WeixinPanel },
   { key: 'imessage', name: 'iMessage', logo: <IMessageIcon size={20} />, queryKey: 'imessage-config', getConfig: () => api.getIMessageConfig(), Panel: IMessagePanel },

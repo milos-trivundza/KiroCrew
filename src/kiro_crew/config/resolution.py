@@ -55,6 +55,7 @@ _KNOWN_CONFIG_SECTIONS: frozenset = frozenset(
         "weixin",
         "whatsapp",
         "feishu",
+        "pumble",
         "teams",
         "imessage",
         "dashboard",

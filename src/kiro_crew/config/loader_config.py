@@ -104,6 +104,7 @@ from kiro_crew.config.sections import (
     MonitoringConfig,
     PowerConfig,
     PublishConfig,
+    PumbleConfig,
     ResourceLimitsConfig,
     SessionConfig,
     SessionEnvironmentsConfig,
@@ -318,6 +319,10 @@ class KiroCrewConfig:
             "Feishu (Lark/飞书) channel configuration.",
             tags=["feishu"],
         ),
+    )
+    pumble: PumbleConfig = field(
+        default_factory=PumbleConfig,
+        metadata=_meta("Pumble", "Pumble app (WebSocket) integration settings.", tags=["pumble"]),
     )
     discord: DiscordConfig = field(
         default_factory=DiscordConfig,
@@ -715,6 +720,7 @@ class KiroCrewConfig:
             "weixin": asdict(self.weixin),
             "whatsapp": asdict(self.whatsapp),
             "feishu": asdict(self.feishu),
+            "pumble": asdict(self.pumble),
             "teams": asdict(self.teams),
             "imessage": asdict(self.imessage),
             "dashboard": asdict(self.dashboard),

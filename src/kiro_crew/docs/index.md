@@ -41,7 +41,7 @@ over and what changes.
 | [Connections](connections.md) | MCP servers and OAuth'd services on one page: the 38-provider catalogue, adding your own stdio or remote server, what a health badge means, and why a tool's name may differ |
 | [Dashboard](dashboard.md) | React web UI with multi-session chat, memory management, and live system metrics |
 | [Agent Questions](agent-questions.md) | Let an agent pause mid-turn and ask you a clickable multiple-choice question |
-| [Chat Channels](#chat-channels) | DM-based chat with tool approval on ten messaging platforms; the list and per-channel guides are under [Chat Channels](#chat-channels) below |
+| [Chat Channels](#chat-channels) | DM-based chat with tool approval on eleven messaging platforms; the list and per-channel guides are under [Chat Channels](#chat-channels) below |
 | [Agents](agents.md) | Switch between specialized agents per conversation, thread, or cron job |
 | [Bots](crew-members.md) | Keep named Bots — each with its own workspace, memory, template and model — talk to each in a standing thread, and route work to one |
 | [Remote Crew](remote-crew.md) | Reach other machines running their own Kiro Crew gateway from one hub — switch panes, run a session on one, and search every connected machine's history |
@@ -110,8 +110,8 @@ Besides the dashboard and CLI, Kiro Crew ships channel integrations for
 [Telegram](telegram-integration.md), [Teams](teams-integration.md),
 [Webex](webex-integration.md), [WeCom](wecom-integration.md),
 [Weixin](weixin-integration.md), [iMessage](imessage-integration.md),
-[WhatsApp](whatsapp-integration.md), and
-[Feishu](feishu-integration.md). They
+[WhatsApp](whatsapp-integration.md), [Feishu](feishu-integration.md), and
+[Pumble](pumble-integration.md). They
 all share one channel-neutral core, so a capability a channel lacks degrades
 gracefully rather than failing the turn.
 

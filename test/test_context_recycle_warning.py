@@ -29,6 +29,7 @@ from kiro_crew.feishu.transport_dispatch import FeishuDispatcher
 from kiro_crew.imessage.transport_dispatch import IMessageDispatcher
 from kiro_crew.messaging import commands
 from kiro_crew.messaging.conversation import ConversationState
+from kiro_crew.pumble.transport_dispatch import PumbleDispatcher
 from kiro_crew.teams.transport_dispatch import TeamsDispatcher
 from kiro_crew.telegram.transport_dispatch import TelegramDispatcher
 from kiro_crew.webex.transport_dispatch import WebexDispatcher
@@ -158,6 +159,13 @@ def _whatsapp(sent):
     return fake, lambda p: WhatsAppDispatcher._maybe_notice(fake, "jid", "k", p, unprompted=False)
 
 
+def _pumble(sent):
+    fake = _fake(sent)
+    fake._notify = fake.record
+    msg = SimpleNamespace(conversation_id="C1", user_id="U1")
+    return fake, lambda p: PumbleDispatcher._maybe_notice(fake, msg, "k", p, ("direct", "U1"))
+
+
 SURFACES = {
     "discord": (_discord, "!new"),
     "telegram": (_telegram, "/new"),
@@ -168,6 +176,7 @@ SURFACES = {
     "wecom": (_wecom, "/new"),
     "weixin": (_weixin, "/new"),
     "whatsapp": (_whatsapp, "/new"),
+    "pumble": (_pumble, "/kiro new"),
 }
 
 

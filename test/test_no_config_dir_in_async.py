@@ -94,6 +94,7 @@ _ASYNC_CHECKED_FILES = [
     "dashboard/messaging_api/channel_folder_backfill.py",
     "dashboard/messaging_api/discord_settings.py",
     "dashboard/messaging_api/feishu_settings.py",
+    "dashboard/messaging_api/pumble_settings.py",
     "dashboard/messaging_api/imessage_settings.py",
     "dashboard/messaging_api/notifications.py",
     "dashboard/messaging_api/proactive_send.py",

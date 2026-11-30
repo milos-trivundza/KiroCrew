@@ -1235,6 +1235,7 @@ SEED_DISABLED_SECTIONS: tuple[str, ...] = (
     # var this env can scrub (the session store lives under the data home).
     "whatsapp",
     "feishu",
+    "pumble",
 )
 
 
@@ -1305,15 +1306,17 @@ def build_pod_env(
     """Construct the isolated gateway environment for a pod.
 
     Scrubs messaging-identity creds so the pod can't inherit and re-use the live
-    plane's Slack / WeCom / Telegram / Teams / Feishu identity via the systemd
-    --user manager env: ``SLACK_*``, ``WECOM_*`` (WECOM_BOT_ID / WECOM_SECRET),
-    ``MICROSOFT_APP_*``, ``FEISHU_*`` and non-AWS ``*_TOKEN`` (covers
-    ``TELEGRAM_BOT_TOKEN``). Teams and Feishu each need their own prefix because
-    none of ``MICROSOFT_APP_ID`` / ``MICROSOFT_APP_PASSWORD`` /
-    ``MICROSOFT_APP_TENANT_ID`` / ``FEISHU_APP_ID`` / ``FEISHU_APP_SECRET`` ends
+    plane's Slack / WeCom / Telegram / Teams / Feishu / Pumble identity via the
+    systemd --user manager env: ``SLACK_*``, ``WECOM_*`` (WECOM_BOT_ID /
+    WECOM_SECRET), ``MICROSOFT_APP_*``, ``FEISHU_*``, ``PUMBLE_*`` and non-AWS
+    ``*_TOKEN`` (covers ``TELEGRAM_BOT_TOKEN``). Teams, Feishu and Pumble each need
+    their own prefix because none of ``MICROSOFT_APP_ID`` /
+    ``MICROSOFT_APP_PASSWORD`` / ``MICROSOFT_APP_TENANT_ID`` / ``FEISHU_APP_ID`` /
+    ``FEISHU_APP_SECRET`` / ``PUMBLE_APP_KEY`` / ``PUMBLE_APP_ID`` ends
     in ``_TOKEN``, so the generic suffix rule that catches every other channel's
-    bot credential passes the Azure Bot secret and the Feishu app secret straight
-    through. The loader's complete credential roster is then scrubbed except for
+    bot credential passes the Azure Bot secret, the Feishu app secret and the
+    Pumble app key straight through (``PUMBLE_ACCESS_TOKEN`` alone would be
+    caught). The loader's complete credential roster is then scrubbed except for
     ``KIRO_API_KEY`` (the pod agent's model credential) and ``KIROCREW_OWNER_ID``
     (dashboard ownership, not a channel or source-provider identity). Provider CLI
     config roots are redirected beneath the pod home so ``gh``, ``glab`` and ``az``
@@ -1428,6 +1431,7 @@ def build_pod_env(
         or k.startswith("WECOM_")
         or k.startswith("MICROSOFT_APP_")
         or k.startswith("FEISHU_")
+        or k.startswith("PUMBLE_")
         or k.startswith("JIRA_TOKEN_")
         or (k.endswith("_TOKEN") and not k.startswith("AWS_"))
     ]:

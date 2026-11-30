@@ -51,6 +51,12 @@ CRED_FEISHU_APP_ID = "FEISHU_APP_ID"  # Feishu custom-app id (developer console)
 
 CRED_FEISHU_APP_SECRET = "FEISHU_APP_SECRET"
 
+CRED_PUMBLE_APP_ID = "PUMBLE_APP_ID"  # Pumble app id (workspace app)
+
+CRED_PUMBLE_APP_KEY = "PUMBLE_APP_KEY"  # sent as the x-app-token header
+
+CRED_PUMBLE_ACCESS_TOKEN = "PUMBLE_ACCESS_TOKEN"  # bot access token, long-lived
+
 CRED_JIRA_API_TOKEN = "JIRA_API_TOKEN"  # Jira Cloud/Server API token (resolved from .env)
 
 CRED_WAKATIME_API_KEY = "WAKATIME_API_KEY"  # vault-only; never loaded from .env
@@ -98,6 +104,9 @@ CREDENTIAL_KEYS = (
     CRED_WEIXIN_TOKEN,
     CRED_FEISHU_APP_ID,
     CRED_FEISHU_APP_SECRET,
+    CRED_PUMBLE_APP_ID,
+    CRED_PUMBLE_APP_KEY,
+    CRED_PUMBLE_ACCESS_TOKEN,
     CRED_JIRA_API_TOKEN,
     CRED_AZURE_DEVOPS_EXT_PAT,
     CRED_BITBUCKET_EMAIL,
@@ -123,6 +132,8 @@ VAULT_CHANNEL_CREDENTIAL_KEYS: frozenset[str] = frozenset(
         CRED_MICROSOFT_APP_PASSWORD,
         CRED_WEIXIN_TOKEN,
         CRED_FEISHU_APP_SECRET,
+        CRED_PUMBLE_APP_KEY,
+        CRED_PUMBLE_ACCESS_TOKEN,
     }
 )
 

@@ -480,6 +480,13 @@ class DashboardState:
         # extra, rejected app credentials, or a receiver thread that died. Empty
         # when connected or never attempted. Read by the settings badge.
         self.feishu_connect_error: str = ""
+        # True only while the Pumble app WebSocket is connected this session
+        # (kept truthful by PumbleClient.on_status). Read by the settings badge;
+        # channel_status() picks these up generically by name.
+        self.pumble_connected: bool = False
+        # Short reason from the most recent Pumble connection failure, empty when
+        # running or never attempted.
+        self.pumble_connect_error: str = ""
         # True only while the Teams channel's credentials validated this
         # session (kept truthful by TeamsClient.on_state_change). Read by the
         # Teams settings status badge.

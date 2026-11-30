@@ -14,7 +14,8 @@ Orchestrator fields written: ``_channel_handles``, ``_channel_transports_started
 ``_discord_client``, ``_discord_enabled``, ``_feishu_allow_group``,
 ``_feishu_allowed_group_ids``, ``_feishu_allowed_open_ids``, ``_feishu_app_id``,
 ``_feishu_app_secret``, ``_feishu_enabled``, ``_imessage_client``,
-``_imessage_enabled``, ``_teams_allowed_emails``, ``_teams_app_id``,
+``_imessage_enabled``, ``_pumble_access_token``, ``_pumble_allowed_user_ids``,
+``_pumble_app_id``, ``_pumble_app_key``, ``_pumble_enabled``, ``_teams_allowed_emails``, ``_teams_app_id``,
 ``_teams_app_password``, ``_teams_client``, ``_teams_enabled``, ``_teams_tenant_id``,
 ``_telegram_allow_forum``, ``_telegram_allowed_forum_chat_ids``,
 ``_telegram_allowed_user_ids``, ``_telegram_bot_token``, ``_telegram_client``,
@@ -42,6 +43,9 @@ if TYPE_CHECKING:
         CRED_MICROSOFT_APP_ID,
         CRED_MICROSOFT_APP_PASSWORD,
         CRED_MICROSOFT_APP_TENANT_ID,
+        CRED_PUMBLE_ACCESS_TOKEN,
+        CRED_PUMBLE_APP_ID,
+        CRED_PUMBLE_APP_KEY,
         CRED_TELEGRAM_BOT_TOKEN,
         CRED_WEBEX_BOT_TOKEN,
         CRED_WECOM_BOT_ID,
@@ -155,6 +159,23 @@ def _hoist_feishu(self: GatewayOrchestrator, cfg: KiroCrewConfig, creds: Mapping
     self._feishu_allowed_open_ids = list(cfg.feishu.allowed_open_ids)
     self._feishu_allow_group = bool(cfg.feishu.allow_group)
     self._feishu_allowed_group_ids = list(cfg.feishu.allowed_group_ids)
+
+
+def _hoist_pumble(self: GatewayOrchestrator, cfg: KiroCrewConfig, creds: Mapping[str, str]) -> None:
+    # Pumble: the app key and access token are env-only by design (they are
+    # the two real secrets), while the app id may also come from config.json.
+    # Every one of the three is required, matching the descriptor's
+    # credential set and what maybe_start_pumble refuses to start without.
+    self._pumble_app_id = creds.get(CRED_PUMBLE_APP_ID, "") or cfg.pumble.app_id
+    self._pumble_app_key = creds.get(CRED_PUMBLE_APP_KEY, "")
+    self._pumble_access_token = creds.get(CRED_PUMBLE_ACCESS_TOKEN, "")
+    self._pumble_allowed_user_ids = list(cfg.pumble.allowed_user_ids or [])
+    self._pumble_enabled = bool(
+        cfg.pumble.enabled
+        and self._pumble_app_id
+        and self._pumble_app_key
+        and self._pumble_access_token
+    )
 
 
 def _hoist_discord(
@@ -361,6 +382,16 @@ async def _start_channel_transports(
             (
                 (CRED_FEISHU_APP_ID, bool(self._feishu_app_id)),
                 (CRED_FEISHU_APP_SECRET, bool(self._feishu_app_secret)),
+            ),
+        ),
+        (
+            "pumble",
+            "Pumble",
+            self._cfg.pumble.enabled,
+            (
+                (CRED_PUMBLE_APP_ID, bool(self._pumble_app_id)),
+                (CRED_PUMBLE_APP_KEY, bool(self._pumble_app_key)),
+                (CRED_PUMBLE_ACCESS_TOKEN, bool(self._pumble_access_token)),
             ),
         ),
         (

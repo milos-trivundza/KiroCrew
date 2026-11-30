@@ -87,6 +87,7 @@ const CHANNEL_LABEL_KEY: Record<string, string> = {
   imessage: 'pages.servicesTab.imessage',
   whatsapp: 'pages.servicesTab.whatsapp',
   feishu: 'pages.servicesTab.feishu',
+  pumble: 'pages.servicesTab.pumble',
 }
 
 const CHANNEL_TYPES = Object.keys(CHANNEL_LABEL_KEY)

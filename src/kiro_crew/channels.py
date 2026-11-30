@@ -42,6 +42,9 @@ from kiro_crew.config.loader import (
     CRED_MICROSOFT_APP_ID,
     CRED_MICROSOFT_APP_PASSWORD,
     CRED_MICROSOFT_APP_TENANT_ID,
+    CRED_PUMBLE_ACCESS_TOKEN,
+    CRED_PUMBLE_APP_ID,
+    CRED_PUMBLE_APP_KEY,
     CRED_SLACK_APP_TOKEN,
     CRED_SLACK_BOT_TOKEN,
     CRED_TELEGRAM_BOT_TOKEN,
@@ -54,6 +57,7 @@ from kiro_crew.discord.gateway import maybe_start_discord
 from kiro_crew.feishu.gateway import maybe_start_feishu
 from kiro_crew.imessage.gateway import maybe_start_imessage
 from kiro_crew.messaging.registry import ChannelDescriptor
+from kiro_crew.pumble.gateway import maybe_start_pumble
 from kiro_crew.teams.gateway import maybe_start_teams
 from kiro_crew.telegram.gateway import maybe_start_telegram
 from kiro_crew.webex.gateway import maybe_start_webex
@@ -92,6 +96,26 @@ def builtin_channel_descriptors() -> tuple[ChannelDescriptor, ...]:
             boot_keys=frozenset({"enabled", "bot_token"}),
             credentials=(CRED_DISCORD_BOT_TOKEN,),
             credential_fallbacks=((CRED_DISCORD_BOT_TOKEN, "bot_token"),),
+        ),
+        # ALL THREE, because the gateway refuses to start on any one missing: a
+        # readiness answer naming fewer would report "credentials present" for a
+        # channel that then silently does not start. Only app_id has a config
+        # fallback -- the app key and access token are env-only by design, so the
+        # two real secrets stay out of a file the agent can read.
+        ChannelDescriptor(
+            channel_type="pumble",
+            start=maybe_start_pumble,
+            # The app id is the handshake URL's own path segment, so a new one is
+            # a different app and needs the socket reconnected. The allow-list,
+            # activation modes and thresholds are live (PumbleTransport.reconfigure
+            # and the dispatcher's per-turn reads) and must NOT bounce it.
+            boot_keys=frozenset({"enabled", "app_id"}),
+            credentials=(
+                CRED_PUMBLE_APP_ID,
+                CRED_PUMBLE_APP_KEY,
+                CRED_PUMBLE_ACCESS_TOKEN,
+            ),
+            credential_fallbacks=((CRED_PUMBLE_APP_ID, "app_id"),),
         ),
         ChannelDescriptor(
             channel_type="webex",

@@ -110,6 +110,7 @@ def __init__(
     self._hoist_weixin(cfg, creds)
     self._hoist_whatsapp(cfg, creds)
     self._hoist_feishu(cfg, creds)
+    self._hoist_pumble(cfg, creds)
     self._hoist_discord(cfg, creds)
     self._hoist_webex(cfg, creds)
     self._hoist_imessage(cfg, creds)

@@ -2,7 +2,7 @@
 
 ## Overview
 
-`kiro_crew.messaging` is the channel-neutral transport abstraction used by the shipped Slack, Discord, Telegram, Webex, WeCom, Microsoft Teams, Weixin, iMessage, WhatsApp, and Feishu integrations; its conservative contract also leaves room for a further channel. It avoids re-implementing streaming, tool approval, session identity, or rendering for each integration. It holds the channel-neutral core of the Slack turn loop (`slack/handler.py::handle_message`) so a new channel implements only two small interfaces (a `MessagingTransport` + a `Renderer`) and inherits everything else.
+`kiro_crew.messaging` is the channel-neutral transport abstraction used by the shipped Slack, Discord, Telegram, Webex, WeCom, Microsoft Teams, Weixin, iMessage, WhatsApp, Feishu, and Pumble integrations; its conservative contract also leaves room for a further channel. It avoids re-implementing streaming, tool approval, session identity, or rendering for each integration. It holds the channel-neutral core of the Slack turn loop (`slack/handler.py::handle_message`) so a new channel implements only two small interfaces (a `MessagingTransport` + a `Renderer`) and inherits everything else.
 
 **Dependency direction is one-way:** `slack` / `dashboard` → `messaging`, never the reverse. The `kiro_crew.messaging` package imports nothing from `kiro_crew.slack` or `kiro_crew.dashboard`; its only first-party dependencies are the shared lower-level helpers — `acp.types` event constants, the `security` redactors (`redact_credentials` / `redact_exfiltration_urls`), `sel` for audit, and, function-locally from `privacy_mode`, `session_map` (the durable flag) and `history` (the transcript header the mode is stamped into). The one pinned exception: `messaging/dispatch.py` imports `kiro_crew.dashboard.session_directive_apply` function-locally, allowlisted in `test_messaging_import_purity.py`.
 
@@ -110,6 +110,11 @@ legacy metadata do not override a canonical execution.
 | `slack/renderer.py` | Slack reference `Renderer` (`SlackRenderer`) + `SlackApprovalDecider` + `build_approval_blocks` |
 | `slack/approval_card.py` | The text of the transport approval card above its buttons: the escaped tool header, the trusted MCP server line, the purpose line and the fenced tool input, each bounded to Slack's section limit |
 | `slack/transport_dispatch.py` | `handle_message_transport()` — full new-path dispatch wiring the three layers together |
+| `pumble/client.py` | `PumbleClient` — the outbound-WebSocket handshake, keepalive and reconnect, plus REST over `token`/`x-app-token` auth — see [Pumble channel](#pumble-channel) |
+| `pumble/transport.py` | Pumble `MessagingTransport` — deny-by-default `authorize` against the owner allow-list and the learned `user -> DM` map — see [Pumble channel](#pumble-channel) |
+| `pumble/renderer.py` | `PumbleRenderer` — single buffered reply, the thinking indicator, approval and `[OPTIONS:]` buttons — see [Pumble channel](#pumble-channel) |
+| `pumble/transport_dispatch.py` | `PumbleDispatcher` — drives `TurnDriver`, the `/kiro` commands and the activation gate — see [Pumble channel](#pumble-channel) |
+| `pumble/gateway.py` | `maybe_start_pumble()` boot entry point |
 | `telegram/transport_dispatch.py` + `telegram/dispatch/` | `TelegramDispatcher` and the owners it is composed from — see [Telegram's dispatcher composition](#telegrams-dispatcher-composition) |
 | `discord/transport_dispatch.py` + `discord/transport_dispatch_*.py` | `DiscordDispatcher` and the owners it is composed from — see [Discord's dispatcher composition](#discords-dispatcher-composition) |
 | `webex/transport_dispatch.py` + `webex/transport_dispatch_*.py` | `WebexDispatcher` and the owners it is composed from — see [Webex's dispatcher composition](#webexs-dispatcher-composition) |
@@ -433,7 +438,7 @@ Four modes (constants, mirroring the native Slack + dashboard ladder):
 Two injected predicates take precedence over the ladder (both checked per permission request, and both auto-approve immediately — no buttons, no decider wait):
 
 - `auto_approve_tool: (permission_event) -> bool` — hook-driven auto-approve (e.g. `spawn_run` via the context builder's `auto_approve_subagent_spawn` hook). The predicate receives the whole PERMISSION EVENT — never just the title, which is model-authored — and keys on canonical identity only (`hooks.event_is_spawn_run`: `tool_name` == `spawn_run` with the `mcp_identity_trusted` provenance flag, served by `CORE_MCP_SERVER`; no title fallback — an event without canonical identity falls to the ladder below). Reason logged as `hook_auto_approve`.
-- `auto_approve_session: () -> bool` — honors the auto-approve grant without the driver importing any channel module. Reason logged as `session_trust`. **Every shipped channel passes it**, and for a decider-less one it is the ONLY rung. Webex, WeCom, iLink (weixin), iMessage, Discord, Teams and Feishu pass the same `() -> safety_override().is_active()`, the ONE process-global grant the dashboard toggle drives. Telegram passes `safety_override().is_active() or is_session_trusted(session_key)`, because it offers a Trust button and so needs the per-session grant as well; the grant it reads is the SHARED `messaging/session_trust` one, which is the distinction that matters here. Slack is the outlier, passing a narrower channel-local `is_slack_session_trusted`. WhatsApp passes its decider's `trusted`, which reads only the session's own approval policy (`auto`) and not the process-global grant. **A new channel should follow the seven, not Slack or WhatsApp.** A channel-local trusted set is a SECOND grant: its own lifetime, its own audit trail, and its own way to disagree with the dashboard about whether auto-approve is on — and "is YOLO on?" has to have one answer. Omitting the keyword entirely is not a neutral default either: it makes arming YOLO from the dashboard INERT on that channel, so an unattended run still stops on every tool prompt with nobody there to answer, which is how Discord shipped until it was enrolled.
+- `auto_approve_session: () -> bool` — honors the auto-approve grant without the driver importing any channel module. Reason logged as `session_trust`. **Every shipped channel passes it**, and for a decider-less one it is the ONLY rung. Webex, WeCom, iLink (weixin), iMessage, Discord, Teams, Feishu and Pumble pass the same `() -> safety_override().is_active()`, the ONE process-global grant the dashboard toggle drives. Telegram passes `safety_override().is_active() or is_session_trusted(session_key)`, because it offers a Trust button and so needs the per-session grant as well; the grant it reads is the SHARED `messaging/session_trust` one, which is the distinction that matters here. Slack is the outlier, passing a narrower channel-local `is_slack_session_trusted`. WhatsApp passes its decider's `trusted`, which reads only the session's own approval policy (`auto`) and not the process-global grant. **A new channel should follow the seven, not Slack or WhatsApp.** A channel-local trusted set is a SECOND grant: its own lifetime, its own audit trail, and its own way to disagree with the dashboard about whether auto-approve is on — and "is YOLO on?" has to have one answer. Omitting the keyword entirely is not a neutral default either: it makes arming YOLO from the dashboard INERT on that channel, so an unattended run still stops on every tool prompt with nobody there to answer, which is how Discord shipped until it was enrolled.
 
 **A `tool_gate` `"auto_approve"` verdict for a shell command is name-grant
 verified before it is honoured.** The gate's hook grants by program NAME
@@ -849,7 +854,7 @@ Its contract:
 - **Every refusal is returned, never swallowed**, and the refused reference keeps its original markup so the path stays visible in the message. A file dropped in silence leaves a reply that talks about a picture with no picture and no explanation — the defect this module exists to prevent. This holds for a per-file-cap refusal too, so a channel with a low ceiling never has to drop an already-stripped file after the fact.
 - **Caps bound work, not just output.** `max_files` counts references *examined*, so a reply full of unreadable paths cannot drive unbounded filesystem work or an unbounded rejection list. `max_total_bytes` is handed to the read itself, so an oversize file is refused rather than allocated, and `max_file_bytes` narrows that same read when a channel's ceiling is lower.
 
-`test/test_outbound_files.py` pins each contract item above. Discord, Teams, Slack, Telegram, Webex, WeCom, WhatsApp and Feishu are routed onto it (`files_outbound=True`; see Discord's upload half below, "Teams' file halves", WeCom's outbound media and the Feishu channel section); iMessage and Weixin keep `files_outbound=False` and print paths. An adopter may be NARROWER than this module — Teams accepts only the raster subtypes it can render inline — but the one contract item it may not restate is the refusal: a reference this module accepted and the channel then cannot send must still be reported, and the path must still be visible.
+`test/test_outbound_files.py` pins each contract item above. Discord, Teams, Slack, Telegram, Webex, WeCom, WhatsApp and Feishu are routed onto it (`files_outbound=True`; see Discord's upload half below, "Teams' file halves", WeCom's outbound media and the Feishu channel section); iMessage, Weixin and Pumble keep `files_outbound=False` and print paths. An adopter may be NARROWER than this module — Teams accepts only the raster subtypes it can render inline — but the one contract item it may not restate is the refusal: a reference this module accepted and the channel then cannot send must still be reported, and the path must still be visible.
 
 `iter_local_refs(text) -> list[LocalRef]` is the scan both consumers share — every complete reference decidable from the text alone (inline-code and fenced ones, malformed markup and remote/`data:` destinations already excluded). Which destinations those are is `is_remote_destination(dest)`, shared with `image_artifacts` so the two directions cannot disagree about one string: `//host/share/...` is BOTH a protocol-relative URL and, on Windows, the only spelling of a UNC path a markdown destination can carry, which is what a roaming profile's data home produces for its own stored attachments. It is treated as local exactly where `hooks.unc_probe_allowed` — the lexical allowlist the filesystem gate in `local_destination` already applies — admits it, and stays remote everywhere else, POSIX included. `open_ref_start(text)` reports where markup OPENS and never closes, and `protected_ref_spans(text)` is the union of the two: the single answer to "where is image markup", used by the rotation guard and by `hide_local_refs(text) -> str`, the text-only cut a streaming channel uses to keep markup off live frames. An unterminated opener owns the rest of the text, because a buffer chunked while the reply is still arriving legitimately ends mid-markup — protecting only complete references is what lets a cut bisect `![alt](` and lose the attachment. `hide_local_refs` is deliberately more permissive than `extract_local_refs`: a reference it hides but extraction then rejects reappears in the sealed message, which is the safe direction; the reverse would flash a path and vanish.
 
@@ -890,6 +895,7 @@ Per-channel declarations:
 | Telegram | `True` | `native` | `sendRichMessage` renders a real table, and `_seal_table_fallback` monospaces the run when that path is unavailable |
 | Weixin | `True` | `native` | iLink renders Markdown natively, which `weixin/renderer.py` deliberately preserves |
 | Slack | `False` | `off` | Renders no table, but `slack/format.py::_convert_tables` already flattens on the render path and the golden-transcript harness pins those bytes |
+| Pumble | `False` | `off` | Single buffered reply with no adaptive continuation path; the answer ships as complete messages, so no card/grid form is wired |
 
 Contract details:
 
@@ -1048,7 +1054,7 @@ Gateway shutdown runs channel teardown and `SessionManager.close_all()` concurre
 
 **The notice pass is AT-LEAST-ONCE, one entry at a time.** `replay_spooled` runs as a detached boot task after the transports are up (`GatewayOrchestrator._replay_spooled_inbound`; `_shutdown` cancels it with a one-second budget). For each entry, oldest first: `peek_next` returns it WITHOUT removing it; the `channels` governance ceiling is asked through `vet_and_audit("channels", channel_type, tool_name="inbound_spool.notice", fail_closed=True)`, the same audited seam every other proactive-send site uses, and a denied channel is HELD (not dropped: the route is not revoked, the channel is governed off, and the horizon bounds it); `may_send_to(conversation_id, thread_id, principal=)` is re-decided (a spooled entry is not a standing grant; a transport with no gate, or one that raises, is read as revoked). **The principal is normally passed for a DM route only.** Slack is the sole sender-owned threaded route: it has no separate thread roster, so its pass-local replay adapter resolves the channel's home workspace, receives the stored owner id, rechecks the current owner roster, and still posts in the original Slack thread. Discord threads and Telegram Topics remain authorized by their thread route alone: Discord's `may_send_to` falls from a thread not in `_allowed_threads` to `principal in _allowed` on the assumption that a thread route names no principal, and a spooled thread entry does name one (the sender), so passing it there would let a still-allowed sender authorize a notice into a thread revoked while the gateway was down; a revoked route is DROPPED and removed with no notice; otherwise `send_message` posts `RESTART_NOTICE` quoting the entry (through `display_safe_for`, so a quoted broadcast mention cannot fire; sized to `capabilities.max_message_chars` with a VISIBLE truncation mark, because the prefix can push a message that fit on the way in over the cap and a transport that slices and still returns an id would otherwise confirm a silently cut notice) and names any dropped attachments; `remove_entry` runs only AFTER the send is confirmed. Confirmation is `messaging.transport.delivery_confirmed` (the shared predicate: a non-empty message id, or any return at all on a transport whose `capabilities.returns_message_id` is `False`, i.e. WeCom, Feishu and iMessage, which return `""` on success and raise on failure). An UNCONFIRMED send (a raise, an empty id) leaves the entry on disk for the next start and the loop moves on, so one dead route cannot park the queue. **Once per entry per pass**: an entry the pass attempted and left on disk (unconfirmed, or noticed but `remove_entry` returned `False`) is never handed back to that pass, so an unwritable spool costs one notice per entry rather than `SPOOL_MAX_ENTRIES` per entry; an entry that was removed is not remembered, so an identical id-less twin sharing its `trace_id` is still noticed in the same pass. An entry whose channel is not connected THIS run is never touched (a startup blip is not the operator disabling the channel); the age horizon still bounds it. This direction is safe precisely because the only action is a notice: a crash between the send and the removal costs one repeated line, never a repeated side effect, which is the opposite of the tradeoff a re-dispatch would have to make. Removal is by ONE occurrence of the entry's `trace_id` and is always the atomic replace (never a bare unlink, which fails routinely on Windows under an AV handle and would re-notice the entry on every start).
 
-**Adopted:** Slack, Teams, Webex, WeCom, iMessage, Feishu, Telegram, Discord (with the thread), Weixin, and WhatsApp DMs. WhatsApp group routes remain outside this notice design; re-dispatch plus WhatsApp group routes are tracked in #9144.
+**Adopted:** Slack, Teams, Webex, WeCom, iMessage, Feishu, Telegram, Discord (with the thread), Weixin, WhatsApp DMs, and Pumble DMs. WhatsApp group routes remain outside this notice design; re-dispatch plus WhatsApp group routes are tracked in #9144.
 
 **Attachments are named, never carried (#8911).** No channel re-downloads or re-posts a dropped attachment: the spool is notice-only (#9144), so a fetched file would have no turn to feed. What a channel can do is name the files, so the notice says which ones to resend. `InboundRoute.attachment_names` carries the name the platform gives in its own envelope. The store keeps at most `ATTACHMENT_NAMES_MAX` names, each collapsed onto one line and cut at `ATTACHMENT_NAME_CAP`, on write and again on read. `_quote` adds them to the body BEFORE the `> ` markers and `display_safe_for`, so a name gets the same defang and size cap as the text the same sender wrote. An attachment its envelope does not name, or one past the cap, is still counted: the notice ends the list with `and N more`. Per channel:
 
@@ -1094,7 +1100,7 @@ both key forms, exact brand spellings, and these negative cases.
 
 Every channel setting that CAN take effect in a running gateway does, from any
 writer — the dashboard save, `kirocrew config set`, or an `$EDITOR` edit of
-`config.json`. One shape covers all ten channels, and the shape is the same
+`config.json`. One shape covers all eleven channels, and the shape is the same
 whether the value is an authorization roster, a per-turn threshold, or a socket
 parameter.
 
@@ -1123,7 +1129,7 @@ its constructor applies (Telegram's user ids to strings and forum chat ids to
 ints, Discord's snowflake strings, Webex's lowercased emails, WeCom's
 `{userid, name}` flattening, Weixin's `_coerce_opaque_str_ids`, WhatsApp's
 `normalize_jid` and `_coerce_whatsapp_groups`, iMessage's `normalize_handle`,
-Teams' lowercased emails) and REPLACES the frozenset in one assignment, so an
+Teams' lowercased emails, Pumble's user-id strings) and REPLACES the frozenset in one assignment, so an
 `authorize` running concurrently reads one consistent roster rather than a
 half-updated one. Discord's `_allowed_threads` is the one set that is UNIONED
 rather than replaced: a thread this process created at runtime is not in
@@ -1569,12 +1575,14 @@ Five properties are load-bearing:
   `messaging.link.parse_session_key` because that module is the one canonical
   address parser. This is what makes **Discord** (a DM link persists a channel id
   unrelated to the user snowflake, and re-deriving it is a POST a synchronous seam
-  cannot make) and **Webex** (binds a `room_id` while the roster holds emails) able
+  cannot make), **Webex** (binds a `room_id` while the roster holds emails) and
+  **Pumble** (a DM id is unrelated to the author id) able
   to reach their rosters at all, so a revoked DM recipient is refused on those
-  channels too. Both are the principal answer for their **DM** route only: each
-  also owns a room-audience roster — Discord's `_allowed_threads`, Webex's
-  `_allowed_rooms` — and answers that route from it instead, because a room route
-  has no principal to name (see below).
+  channels too. All three are the principal answer for their **DM** route only.
+  Discord and Webex also own a room-audience roster — Discord's `_allowed_threads`,
+  Webex's `_allowed_rooms` — and answer that route from it instead, because a room
+  route has no principal to name (see below); Pumble owns none, so a Pumble room
+  session is refused at this seam.
 
   The key is deliberately empty rather than wrong whenever it names no single
   person: a forum/group route scopes to `(chat_id, thread_id)` so its audience is a
@@ -2163,7 +2171,7 @@ for a bot's own activities, so `TeamsClient.update_message` can grow one receipt
 bubble in place exactly as Telegram and Discord do. Teams therefore carries the
 full machinery.
 
-The remaining channels (WeCom, Weixin, Feishu) implement `_handle_busy` as
+The remaining channels (WeCom, Weixin, Feishu, Pumble) implement `_handle_busy` as
 **steer-only**: they fold the message into the running turn and reply with a
 one-shot notice, or ask the user to resend when steer is unavailable. They have
 no receipt and no drain because their reply is bound to the inbound request, so a
@@ -7434,6 +7442,107 @@ transport is the operator's own account and can tell the operator from a peer,
 whereas Feishu has a bot identity and authorises against `allowed_open_ids`,
 where every admitted DM sender is an equally-trusted peer with their own
 `open_id`-keyed bucket.
+
+## Pumble channel
+
+**Transport (`kiro_crew/pumble/`).** `PumbleClient` (`client.py`) opens an OUTBOUND
+WebSocket: `GET {api_base}/apps/{appId}/websocket-connection?appKey=…` issues a
+per-connection `wss` URL, so every reconnect re-runs the handshake. Keepalive is a
+TEXT `ping` every 25 s, answered by `pong`. Outbound is REST with the `token` (bot
+token) and `x-app-token` (app key) headers. The API root is
+`https://api-ga.pumble.com`, overridable only by `PUMBLE_API_URL`; there is no config
+key for it.
+
+**Frames.** `SLASH_COMMAND` and `BLOCK_INTERACTION` frames are ACKED by
+`correlation_id` before dispatch, because a turn can outlast Pumble's wait. A press
+is admitted only from a `MESSAGE` or `EPHEMERAL_MESSAGE` source. A slash command is
+re-joined into `text` (`/kiro new`), so typed and registered commands share one
+parser.
+
+**Reconnect and dedup.** Backoff is 1 s doubling to 60 s, reset only after a
+connection stays up `_MIN_HEALTHY_CONN_SECS`. A `PumbleAuthError` stops the loop.
+The last 512 message ids are remembered, so a replayed frame cannot start a second
+turn.
+
+**The bot's own id** comes from the bot token's `workspaceUser` claim
+(`PumbleClient.resolve_bot_user_id`). It is the self-message guard and the mention
+matcher; while it is unresolved, `mention`-mode conversations refuse.
+
+**Security model.** `PumbleTransport.authorize` is deny-by-default against
+`pumble.allowed_user_ids`, and every denial is SEL-audited. A button press goes
+through the same gate (`receive_interaction`). `may_send_to` decides from the
+principal only, so a route naming no principal (a room session, a `unified` bucket)
+is refused at egress. The learned `user -> DM` map is written only by the
+dispatcher, once a conversation is confirmed `DIRECT` with the bot as a member
+(`remember_direct_conversation`). `reconfigure` swaps the allow-list live and drops a
+revoked peer's learned DM.
+
+**Activation gate (`transport_dispatch.py`).** Pumble delivers every message an
+authorized user receives, including their DMs with colleagues, so the gate has two
+halves.
+- **Surface:** a conversation Pumble refuses to describe (403/404,
+  `CHANNEL_TYPE_FORBIDDEN`) is refused, and so is a `DIRECT` conversation without
+  the bot in its member list. Nothing lifts this half.
+- **Mode:** `always` / `mention` / `off`. A DM with the bot follows
+  `pumble.dm_activation` (default `always`), anything else defaults to `mention`,
+  and `pumble.channel_activation` overrides per conversation id. A `/kiro` command
+  and a typed approval answer skip this half; an option press counts as a mention.
+
+An unreadable type (`CHANNEL_TYPE_UNKNOWN`) is treated as a shared channel. A
+mention is detected from the message blocks (`{"type": "user", "user_id": …}`).
+
+**Session identity.** Sessions key on the route: `(direct, user_id)` for a DM with
+the bot, `(forum, conversation_id)` otherwise, and a room turn runs with
+`minimal_context`. Pumble is on the owner-DM roster
+(`CHANNEL_OWNER_DM_NAMESPACES`): its owner comes from the allow-list.
+
+**Dispatch.** Turns ride the shared `TurnDriver` with `SessionApprovalDecider` over
+`PendingApprovals("pumble")`. Approval buttons carry the request id and nonce, and
+the typed `1`/`2` answers also resolve a prompt. `auto_approve_session` is the shared
+`safety_override` grant. Inbound callbacks are reserved with
+`admit_inbound_callback`; on a refused admission only a DM in `always` mode is
+spooled. `/kiro stop` and the Stop button claim the governance pure-cancel exemption
+(`_STOP_ALIASES`, mirrored in `_CANCEL_ALIASES`). Mid-turn messages are steer-only.
+
+**Commands.** One registered slash command, `/kiro <subcommand>` (`commands.py`),
+because Pumble reserves bare names such as `/help`. `/kiro stop` runs the shared
+`stop_running_turn`; `/kiro agent` is the shared `handle_channel_agent_command`, with
+`agent.default_agent` pinned per conversation (`LiveDefaultAgent`). Bare `/new` and
+`/compact` remain as deprecated aliases.
+
+**Rendering (`renderer.py`).** The answer is buffered and posted whole, split at
+4000 characters. The body and the approval prompt go through `redact_for_target`
+(registered in `security_posture_sinks_delivery.py`). An ephemeral "Kiro is
+thinking…" message with a Stop button is shown during the turn. The triggering
+message gets 👀, then ✅. `[OPTIONS:]` choices become buttons: persisted in a DM,
+ephemeral in a shared channel, at most one live offer per conversation
+(`PumbleOfferLedger`).
+
+**Failure surfacing.** The settings badge reads `pumble_connected` /
+`pumble_connect_error` (`PumbleClient.on_status`). A rejected handshake shows the
+fixed `PumbleAuthError` text. A channel lookup refused with a 4xx other than
+403/404/429 turns the badge red with a fixed reason and logs one WARNING; the next
+successful lookup clears it. A refused reaction logs one WARNING and never fails a
+turn.
+
+**Configuration.** The `pumble` section (`config/sections_pumble.py`): `enabled`,
+`app_id`, `allowed_user_ids`, `dm_activation`, `channel_activation`, both thresholds
+and `session_folder`, watched live (`live.watch_section`). `PUMBLE_APP_KEY` and
+`PUMBLE_ACCESS_TOKEN` are `.env`/environment only and in
+`VAULT_CHANNEL_CREDENTIAL_KEYS`; `PUMBLE_APP_ID` is env-first with a `config.json`
+fallback. All three are stripped from the agent and pod environments
+(`sandbox_tiers._AGENT_DENIED_ENV_KEYS`).
+
+## Pumble settings API
+
+`GET`/`PUT /api/pumble/config` (`dashboard/messaging_api/pumble_settings.py`),
+mirroring Feishu's. The panel's primary secret slot (`bot_token`) carries
+`PUMBLE_ACCESS_TOKEN`, the second (`bot_id`) carries `PUMBLE_APP_KEY`, and `app_id`
+is a plain identifier field (`BotChannelSpec.identifiers`). GET returns masked
+previews and presence flags. PUT is loopback-only, validates the whole body first,
+writes `config.json` and then `.env` through `_write_env_or_roll_back` under
+`live.hold()`, and returns `restart_required`. Credentials are capped at 4096
+characters, since the bot token is a long JWT.
 
 ## Adding a channel
 

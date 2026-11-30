@@ -103,6 +103,7 @@ from kiro_crew.config.section_builders import (
     _build_monitoring_config,
     _build_power_config,
     _build_publish_config,
+    _build_pumble_config,
     _build_session_summary_config,
     _build_skills_config,
     _build_slack_config,
@@ -859,6 +860,7 @@ def build_config(
     weixin_data = _coerced_section(data, "weixin", _degraded)
     whatsapp_data = _coerced_section(data, "whatsapp", _degraded)
     feishu_data = _coerced_section(data, "feishu", _degraded)
+    pumble_data = _coerced_section(data, "pumble", _degraded)
     discord_data = _coerced_section(data, "discord", _degraded)
     webex_data = _coerced_section(data, "webex", _degraded)
     wakatime_data = _coerced_section(data, "wakatime", _degraded)
@@ -1203,6 +1205,7 @@ def build_config(
         publish=_build_publish_config(_dests_raw, publish_data),
         wecom=_build_wecom_config(wecom_data),
         feishu=_build_feishu_config(feishu_data),
+        pumble=_build_pumble_config(pumble_data),
         dashboard=_build_dashboard_config(_degraded, dashboard_data),
         tunnel=_build_tunnel_config(tunnel_data),
         hooks=hooks_data,

@@ -47,6 +47,7 @@ vi.mock('../api/client', () => ({
     getWebexConfig: vi.fn().mockResolvedValue({ connected: false, configured: false }),
     getWeComConfig: vi.fn().mockRejectedValue(new Error('boom')),
     getFeishuConfig: vi.fn().mockResolvedValue({ connected: false, configured: false }),
+    getPumbleConfig: vi.fn().mockResolvedValue({ connected: false, configured: false }),
     getWeixinConfig: vi.fn().mockResolvedValue({ connected: false, configured: false }),
     getIMessageConfig: vi.fn().mockResolvedValue({ connected: false, configured: false }),
     getWhatsAppConfig: vi.fn().mockResolvedValue({ connected: false, configured: false }),
@@ -136,7 +137,7 @@ describe('ChannelsPanel — wide (two-pane)', () => {
     renderAt()
     expect(await screen.findByText('Connected')).toBeInTheDocument()       // slack
     expect(await screen.findByText('Not connected')).toBeInTheDocument()   // discord
-    expect((await screen.findAllByText('Needs setup')).length).toBe(7)     // telegram, webex, feishu, teams, weixin, imessage, whatsapp
+    expect((await screen.findAllByText('Needs setup')).length).toBe(8) // telegram, webex, feishu, teams, weixin, imessage, whatsapp, pumble
     expect(await screen.findByText('Status unavailable')).toBeInTheDocument() // wecom (fetch error)
   })
 })

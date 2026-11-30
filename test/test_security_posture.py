@@ -920,6 +920,7 @@ class TestOmissionDetection:
             "weixin:1": "weixin",
             "whatsapp:1": "whatsapp",
             "feishu:1": "feishu",
+            "pumble:1": "pumble",
             "webex:1": "webex",
             "teams:1": "teams",
             "imessage:1": "imessage",

@@ -278,6 +278,8 @@ export type {
   WeComConfigSave,
   FeishuConfigData,
   FeishuConfigSave,
+  PumbleConfigData,
+  PumbleConfigSave,
   WebexConfigData,
   WebexConfigSave,
   IMessageConfigData,

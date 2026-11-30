@@ -18385,6 +18385,7 @@
       "weixin": "WeChat",
       "whatsapp": "WhatsApp",
       "feishu": "Feishu",
+      "pumble": "Pumble",
       "working_directory": "কার্যকরী ডিরেক্টরি",
       "wsl2": "WSL2",
       "wsl2_no_distros": "কোনো WSL2 ডিস্ট্রিবিউশন ইনস্টল করা নেই",
@@ -18784,6 +18785,8 @@
         "downloaded_and_verified_installs_on_quit": "ডাউনলোড ও যাচাই সম্পন্ন হয়েছে। অ্যাপ বন্ধ করলে এটি ইনস্টল হবে; তার আগে কিছুই রিস্টার্ট হবে না।"
       },
       "botChannelPanel": {
+        "required_marker": "(আবশ্যক)",
+        "required_identifier_missing": "{{label}} সেট করা নেই, তাই {{channel}} চ্যানেল চালু হতে পারে না। নিচে এটি পূরণ করো এবং গেটওয়ে রিস্টার্ট করো।",
         "allowed_user_ids": "অনুমোদিত ইউজার ID",
         "behavior": "আচরণ",
         "bot_token": "{{channel}} বট টোকেন",
@@ -20866,6 +20869,22 @@
         "group_empty_hint": "গ্রুপ চ্যাট চালু আছে কিন্তু কোনো chat_id তালিকায় নেই, তাই কোনো গ্রুপ সামলানো হয় না। একটি chat_id যোগ করো, বা টগলটি বন্ধ করো।",
         "guide_body": "Feishu ডেভেলপার কনসোলে একটি <mono>custom app</mono> তৈরি করো এবং তার <mono>Credentials & Basic Info</mono> পেজ খুলে <mono>App ID</mono> ও <mono>App Secret</mono> নাও — দুটোই নিচে পেস্ট করো। এরপর <mono>Long connection</mono> ইভেন্ট মোড চালু করো এবং <mono>im.message.receive_v1</mono> সাবস্ক্রাইব করো। প্রত্যেক সদস্যের <mono>open_id</mono> অনুমোদিত তালিকায় যায়। এই চ্যানেলের ঐচ্ছিক ডিপেন্ডেন্সিও দরকার: যে এনভায়রনমেন্টে গেটওয়ে চলে সেখানে <mono>pip install \"lark-oapi>=1.4,<2\"</mono> চালাও, তারপর সেটি রিস্টার্ট করো।",
         "open_developer_console": "Feishu ডেভেলপার কনসোল খোলো"
+      },
+      "pumblePanel": {
+        "description": "তোমার ওয়ার্কস্পেসের একটি বটের মাধ্যমে Pumble থেকে তোমার এজেন্টের সঙ্গে চ্যাট করো। Kiro Crew নিজেই বাইরের দিকে যাওয়া একটি WebSocket দিয়ে Pumble-এ সংযোগ করে, তাই কোনো পাবলিক ঠিকানা বা খোলা পোর্ট সেট আপ করতে হয় না।",
+        "token_label": "Pumble বট টোকেন",
+        "token_description": "অ্যাপ ইনস্টলের পরে দেখানো হয় (PUMBLE_ACCESS_TOKEN)। ইউজার টোকেন নয়, বট টোকেন ব্যবহার করো। এটি লম্বা, তাই পুরোটা কপি করো।",
+        "token_placeholder": "বট টোকেন পেস্ট করো",
+        "app_key_label": "অ্যাপ কী (App key)",
+        "app_key_description": "অ্যাপ তৈরির সময় App ID-এর সঙ্গে দেখানো হয় (PUMBLE_APP_KEY)।",
+        "app_key_placeholder": "App key পেস্ট করো",
+        "app_id_label": "অ্যাপ ID (App ID)",
+        "app_id_description": "অ্যাপ তৈরির সময় দেখানো হয় (PUMBLE_APP_ID)। এটি গোপন নয়।",
+        "app_id_placeholder": "App ID পেস্ট করো",
+        "allowlist_description": "যেসব Pumble ইউজার ID বটকে মেসেজ পাঠাতে পারে। খালি = সবাইকে না (ফেল ক্লোজড): ওয়ার্কস্পেসের যে কেউ ইনস্টল করা অ্যাপে পৌঁছাতে পারে, তাই এই তালিকা বটকে কেবল তোমার উল্লেখ করা মানুষদের মধ্যে সীমিত রাখে।",
+        "empty_allowlist_hint": "এখনো কোনো ইউজার ID অনুমোদিত নয়, তাই বট প্রতিটি মেসেজ উপেক্ষা করে। নিচে তোমার Pumble ইউজার ID যোগ করো।",
+        "guide_body": "Pumble-এ, সেটআপ গাইডের Kiro Crew ম্যানিফেস্ট থেকে একটি অ্যাপ তৈরি করো। দেখানো <mono>App ID</mono> আর <mono>App key</mono> কপি করো, তারপর অ্যাপটি ইনস্টল করে <mono>বট টোকেন</mono> কপি করো। তিনটিই নিচে পেস্ট করো এবং তোমার Pumble <mono>ইউজার ID</mono> অনুমতি তালিকায় যোগ করো।",
+        "open_workspace": "Pumble খোলো"
       },
       "webexPanel": {
         "access": "অ্যাক্সেস",

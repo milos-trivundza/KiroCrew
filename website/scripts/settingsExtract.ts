@@ -194,6 +194,7 @@ export const PANEL_TAB_MAP: Record<string, PanelTarget> = {
   'TelegramPanel.tsx': { tab: 'channels', params: { channel: 'telegram' }, labelSuffix: 'Telegram' },
   'WeComPanel.tsx': { tab: 'channels', params: { channel: 'wecom' }, labelSuffix: 'WeCom' },
   'FeishuPanel.tsx': { tab: 'channels', params: { channel: 'feishu' }, labelSuffix: 'Feishu' },
+  'PumblePanel.tsx': { tab: 'channels', params: { channel: 'pumble' }, labelSuffix: 'Pumble' },
   'DeveloperPanel.tsx': 'developer',
   // The Feature Previews cards DeveloperPanel mounts on its Feature Previews
   // page. Indexed on purpose: a control visible on a Settings pane that

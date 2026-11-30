@@ -74,6 +74,7 @@ CHANNEL_CONFIG_SECTIONS: dict[str, str] = {
     "imessage": "imessage",
     "whatsapp": "whatsapp",
     "feishu": "feishu",
+    "pumble": "pumble",
 }
 
 

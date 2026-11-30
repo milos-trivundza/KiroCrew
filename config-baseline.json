@@ -8765,6 +8765,191 @@
       "defaultValue": ""
     },
     {
+      "path": "pumble",
+      "kind": "core",
+      "type": "object",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "pumble"
+      ],
+      "label": "Pumble",
+      "help": "Pumble app (WebSocket) integration settings.",
+      "hasChildren": true,
+      "enumValues": null,
+      "defaultValue": {
+        "enabled": false,
+        "app_id": "",
+        "allowed_user_ids": [],
+        "dm_activation": "always",
+        "channel_activation": {},
+        "soft_threshold_pct": 80,
+        "hard_threshold_pct": 95,
+        "session_folder": ""
+      }
+    },
+    {
+      "path": "pumble.enabled",
+      "kind": "core",
+      "type": "boolean",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "pumble"
+      ],
+      "label": "Enabled",
+      "help": "Enable the Pumble channel (app WebSocket). Requires PUMBLE_APP_ID, PUMBLE_APP_KEY and PUMBLE_ACCESS_TOKEN environment variables to be set.",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": false
+    },
+    {
+      "path": "pumble.app_id",
+      "kind": "core",
+      "type": "string",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "pumble"
+      ],
+      "label": "App ID",
+      "help": "Pumble app id, from the app you created in your workspace. Also readable from the PUMBLE_APP_ID environment variable, which is the recommended home.",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": ""
+    },
+    {
+      "path": "pumble.allowed_user_ids",
+      "kind": "core",
+      "type": "array",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "pumble"
+      ],
+      "label": "Allowed User IDs",
+      "help": "Pumble user ids allowed to drive a turn (deny-by-default: an empty list authorises nobody). An installed app is reachable by everyone in the workspace, so this list is what keeps it owner-only.",
+      "hasChildren": true,
+      "enumValues": null,
+      "defaultValue": []
+    },
+    {
+      "path": "pumble.allowed_user_ids.*",
+      "kind": "core",
+      "type": "string",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "label": "*",
+      "help": "",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": null
+    },
+    {
+      "path": "pumble.dm_activation",
+      "kind": "core",
+      "type": "string",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "pumble"
+      ],
+      "label": "DM Activation",
+      "help": "How a DIRECT conversation is handled. A DM is unambiguously addressed to the bot, so the default answers everything in it.",
+      "hasChildren": false,
+      "enumValues": [
+        "always",
+        "mention",
+        "off"
+      ],
+      "defaultValue": "always"
+    },
+    {
+      "path": "pumble.channel_activation",
+      "kind": "core",
+      "type": "object",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "pumble"
+      ],
+      "label": "Channel Activation",
+      "help": "Per-conversation override, keyed by Pumble conversation id. Any conversation not listed here that is NOT a direct message defaults to 'mention', so the bot stays quiet in a shared channel until it is addressed. Set 'always' to opt one channel into answering everything.",
+      "hasChildren": true,
+      "enumValues": null,
+      "defaultValue": {}
+    },
+    {
+      "path": "pumble.channel_activation.*",
+      "kind": "core",
+      "type": "string",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "label": "*",
+      "help": "",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": null
+    },
+    {
+      "path": "pumble.soft_threshold_pct",
+      "kind": "core",
+      "type": "integer",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "pumble"
+      ],
+      "label": "Soft Context Threshold %",
+      "help": "When a conversation's context passes this, prompt the user to /compact or /new instead of auto-compacting.",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": 80
+    },
+    {
+      "path": "pumble.hard_threshold_pct",
+      "kind": "core",
+      "type": "integer",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "pumble"
+      ],
+      "label": "Hard Context Threshold %",
+      "help": "Force a compaction when context reaches this so the window never overflows.",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": 95
+    },
+    {
+      "path": "pumble.session_folder",
+      "kind": "core",
+      "type": "string",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "pumble"
+      ],
+      "label": "Session Folder",
+      "help": "Optional sidebar folder for sessions that start on this channel. Empty (the default) leaves them unfiled; any other value is the folder name, created when these settings are saved and marked with the channel's brand mark. A configured folder that no longer exists leaves conversations unfiled until the next save recreates it.",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": ""
+    },
+    {
       "path": "discord",
       "kind": "core",
       "type": "object",

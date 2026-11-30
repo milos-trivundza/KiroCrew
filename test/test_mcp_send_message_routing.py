@@ -275,6 +275,7 @@ def test_the_roster_move_did_not_change_the_roster() -> None:
         "weixin",
         "imessage",
         "feishu",
+        "pumble",
         "unified",
     )
 

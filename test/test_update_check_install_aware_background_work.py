@@ -276,6 +276,7 @@ async def callback(job):
             "discord",
             "feishu",
             "imessage",
+            "pumble",
             "slack",
             "teams",
             "telegram",

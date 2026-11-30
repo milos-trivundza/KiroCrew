@@ -1,0 +1,19 @@
+<!--
+  Pumble's own brand mark, supplied unmodified by the repository owner from
+  Pumble's published brand assets — NOT a redrawn approximation. Treated the same
+  way as feishu-logo.svg and webex-logo.svg: the vendor's artwork, used as the
+  channel's identity in the settings UI.
+
+  The single fill is Pumble's brand purple (#673AB7). An earlier version of this
+  file was hand-drawn and asserted a green brand colour; both were wrong, and the
+  colour is recorded here so a future edit does not reintroduce a guess.
+
+  Rendered ONLY through website/src/components/PumbleLogo.tsx, which is the one
+  place to touch if the mark changes. It is displayed at 16px in the channel list
+  and 20px in the panel header, so keep any replacement legible at 16px.
+-->
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M25.0667 0H6.93333C3.10416 0 0 3.10416 0 6.93333V25.0667C0 28.8958 3.10416 32 6.93333 32H25.0667C28.8958 32 32 28.8958 32 25.0667V6.93333C32 3.10416 28.8958 0 25.0667 0Z" fill="#673AB7"/>
+<path d="M6.66699 24.1336C6.66699 23.4709 7.18933 22.9336 7.83366 22.9336H14.8337C15.478 22.9336 16.0003 23.4709 16.0003 24.1336C16.0003 24.7963 15.478 25.3336 14.8337 25.3336H7.83366C7.18933 25.3336 6.66699 24.7963 6.66699 24.1336Z" fill="white"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M12.5057 6.66602C9.28106 6.66602 6.66699 9.26276 6.66699 12.466V15.946C6.66699 17.2273 7.71262 18.266 9.00247 18.266H19.495C22.7196 18.266 25.3337 15.6693 25.3337 12.466C25.3337 9.26276 22.7196 6.66602 19.495 6.66602H12.5057ZM12.497 8.98343C10.5623 8.98343 8.99382 10.5415 8.99382 12.4634V14.7834C8.99382 15.4241 9.51663 15.9434 10.1616 15.9434H19.4906C21.4254 15.9434 22.9938 14.3854 22.9938 12.4634C22.9938 10.5415 21.4254 8.98343 19.4906 8.98343H12.497Z" fill="white"/>
+</svg>

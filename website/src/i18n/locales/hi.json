@@ -18385,6 +18385,7 @@
       "weixin": "WeChat",
       "whatsapp": "WhatsApp",
       "feishu": "Feishu",
+      "pumble": "Pumble",
       "working_directory": "कार्य डायरेक्टरी",
       "wsl2": "WSL2",
       "wsl2_no_distros": "कोई WSL2 वितरण स्थापित नहीं है",
@@ -18784,6 +18785,8 @@
         "downloaded_and_verified_installs_on_quit": "डाउनलोड और सत्यापित हो गया। यह ऐप बंद करने पर इंस्टॉल होगा; तब तक कुछ भी रीस्टार्ट नहीं होगा।"
       },
       "botChannelPanel": {
+        "required_marker": "(आवश्यक)",
+        "required_identifier_missing": "{{label}} सेट नहीं है, इसलिए {{channel}} चैनल शुरू नहीं हो सकता। इसे नीचे भरें और गेटवे रीस्टार्ट करें।",
         "allowed_user_ids": "अनुमत उपयोगकर्ता ID",
         "behavior": "व्यवहार",
         "bot_token": "{{channel}} बॉट टोकन",
@@ -20866,6 +20869,22 @@
         "group_empty_hint": "ग्रुप चैट चालू है पर कोई chat_id सूची में नहीं है, इसलिए किसी ग्रुप को नहीं संभाला जाता। एक chat_id जोड़ो, या टॉगल बंद करो।",
         "guide_body": "Feishu डेवलपर कंसोल में एक <mono>custom app</mono> बनाओ और उसका <mono>Credentials & Basic Info</mono> पेज खोलकर <mono>App ID</mono> और <mono>App Secret</mono> लो — दोनों नीचे पेस्ट करो। फिर <mono>Long connection</mono> इवेंट मोड चालू करो और <mono>im.message.receive_v1</mono> सब्सक्राइब करो। हर सदस्य का <mono>open_id</mono> अनुमति-सूची में जाता है। इस चैनल को उसकी वैकल्पिक डिपेंडेंसी भी चाहिए: जिस एनवायरनमेंट में गेटवे चलता है वहाँ <mono>pip install \"lark-oapi>=1.4,<2\"</mono> चलाओ, फिर उसे रीस्टार्ट करो।",
         "open_developer_console": "Feishu डेवलपर कंसोल खोलो"
+      },
+      "pumblePanel": {
+        "description": "अपने वर्कस्पेस के बॉट के ज़रिए Pumble से अपने एजेंट से चैट करो। Kiro Crew खुद बाहर जाने वाले WebSocket से Pumble से जुड़ता है, इसलिए कोई सार्वजनिक पता या खुला पोर्ट सेट नहीं करना पड़ता।",
+        "token_label": "Pumble बॉट टोकन",
+        "token_description": "ऐप इंस्टॉल करने के बाद दिखता है (PUMBLE_ACCESS_TOKEN)। यूज़र टोकन नहीं, बॉट टोकन इस्तेमाल करो। यह लंबा है, इसलिए पूरा कॉपी करो।",
+        "token_placeholder": "बॉट टोकन पेस्ट करो",
+        "app_key_label": "ऐप की (App key)",
+        "app_key_description": "ऐप बनाते समय App ID के साथ दिखती है (PUMBLE_APP_KEY)।",
+        "app_key_placeholder": "App key पेस्ट करो",
+        "app_id_label": "ऐप ID (App ID)",
+        "app_id_description": "ऐप बनाते समय दिखता है (PUMBLE_APP_ID)। यह गुप्त नहीं है।",
+        "app_id_placeholder": "App ID पेस्ट करो",
+        "allowlist_description": "वे Pumble यूज़र ID जो बॉट को मैसेज कर सकते हैं। खाली = सबको मना (फेल क्लोज़्ड): वर्कस्पेस में कोई भी इंस्टॉल किए गए ऐप तक पहुँच सकता है, इसलिए यह सूची बॉट को सिर्फ़ तुम्हारे बताए लोगों तक सीमित रखती है।",
+        "empty_allowlist_hint": "अभी कोई यूज़र ID अनुमत नहीं है, इसलिए बॉट हर मैसेज को अनदेखा करता है। नीचे अपना Pumble यूज़र ID जोड़ो।",
+        "guide_body": "Pumble में, सेटअप गाइड के Kiro Crew मैनिफ़ेस्ट से एक ऐप बनाओ। दिखाए गए <mono>App ID</mono> और <mono>App key</mono> कॉपी करो, फिर ऐप इंस्टॉल करके <mono>बॉट टोकन</mono> कॉपी करो। तीनों नीचे पेस्ट करो और अपना Pumble <mono>यूज़र ID</mono> अनुमति सूची में जोड़ो।",
+        "open_workspace": "Pumble खोलो"
       },
       "webexPanel": {
         "access": "एक्सेस",

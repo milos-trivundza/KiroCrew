@@ -386,6 +386,21 @@ _DELIVERY_SINKS: tuple[tuple[str, str, str], ...] = (
         "the transcript.",
     ),
     (
+        "Pumble answer body and approval prompt",
+        "pumble/renderer.py",
+        "The answer body and the tool-approval prompt Pumble renders as markdown. "
+        "The body reaches `apply_options_cap`, which display-redacts the overflowed "
+        "OPTIONS choices but returns the body itself unscrubbed, so the only pass it "
+        "had was the driver's channel-neutral LITERAL stream scan -- and a "
+        "credential split by emphasis (`AKIA**REST`) or a link survives that scan "
+        "and is reassembled when Pumble renders the markdown. The prompt "
+        "interpolates the agent-authored tool title into a posted message. Both are "
+        "screened at the send boundary through `Renderer.redact_for_target`, the "
+        "`redact_for_display` pass over the credential + exfiltration-URL chain on "
+        "the display form that actually ships; history is persisted separately by "
+        "`messaging.dispatch` from the driver's own text.",
+    ),
+    (
         "Slack attachment titles and filenames",
         "slack/files.py",
         "The two upload sinks that are NOT the message body: an attachment's "

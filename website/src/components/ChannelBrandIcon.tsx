@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { Link2 } from 'lucide-react'
 import { DiscordIcon } from './DiscordIcon'
 import { FeishuLogo } from './FeishuLogo'
+import { PumbleLogo } from './PumbleLogo'
 import { IMessageIcon } from './IMessageIcon'
 import { SlackIcon } from './SlackIcon'
 import { TeamsIcon } from './TeamsIcon'
@@ -29,6 +30,7 @@ const BRAND_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   webex: WebexIcon,
   wecom: WeComLogo,
   feishu: FeishuLogo,
+  pumble: PumbleLogo,
   weixin: WeixinLogo,
   imessage: IMessageIcon,
   whatsapp: WhatsAppLogo,

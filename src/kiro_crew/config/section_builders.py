@@ -92,6 +92,7 @@ from kiro_crew.config.sections import (
     DiscordConfig,
     FeishuConfig,
     IMessageConfig,
+    PumbleConfig,
     SectionReader,
     SlackConfig,
     SttConfig,
@@ -988,6 +989,23 @@ def _build_feishu_config(feishu_data: dict) -> FeishuConfig:
         allowed_group_ids=_coerce_opaque_str_ids(section.get("allowed_group_ids")),
         soft_threshold_pct=section.read("soft_threshold_pct", _safe_int),
         hard_threshold_pct=section.read("hard_threshold_pct", _safe_int),
+        session_folder=_coerce_session_folder(section.get("session_folder")),
+    )
+
+
+def _build_pumble_config(pumble_data: dict) -> PumbleConfig:
+    section = SectionReader(PumbleConfig, pumble_data)
+    return PumbleConfig(
+        enabled=section.read("enabled", _safe_bool),
+        app_id=str(section.get("app_id") or ""),
+        allowed_user_ids=_coerce_opaque_str_ids(section.get("allowed_user_ids")),
+        # The section's own coercers: an unrecognised mode goes QUIET
+        # (``mention``), never permissive, and a malformed per-conversation entry
+        # is dropped rather than resolved against some other conversation.
+        dm_activation=_sections._pumble_activation(section.get("dm_activation")),
+        channel_activation=_sections._pumble_channel_activation(section.get("channel_activation")),
+        soft_threshold_pct=section.read("soft_threshold_pct", _threshold_pct),
+        hard_threshold_pct=section.read("hard_threshold_pct", _threshold_pct),
         session_folder=_coerce_session_folder(section.get("session_folder")),
     )
 

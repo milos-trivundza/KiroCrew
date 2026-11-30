@@ -51,6 +51,7 @@ EXPECTED_MEMBERS = {
     "imessage",
     "whatsapp",
     "feishu",
+    "pumble",
 }
 
 

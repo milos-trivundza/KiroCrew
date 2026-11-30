@@ -168,6 +168,7 @@ CHANNEL_SECTIONS: tuple[str, ...] = (
     "discord",
     "feishu",
     "imessage",
+    "pumble",
     "slack",
     "teams",
     "telegram",
@@ -204,6 +205,9 @@ CHANNEL_CRED_ENV: frozenset[str] = frozenset(
         "WEIXIN_TOKEN",
         "FEISHU_APP_ID",
         "FEISHU_APP_SECRET",
+        "PUMBLE_APP_ID",
+        "PUMBLE_APP_KEY",
+        "PUMBLE_ACCESS_TOKEN",
     }
 )
 

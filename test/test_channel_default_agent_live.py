@@ -40,10 +40,11 @@ _ROUTES: dict[str, tuple[Hashable, Callable[[Any], str]]] = {
     "wecom": ("Wei", lambda d: d._session_key("Wei")),
     "weixin": ("wxid_abc", lambda d: d._session_key("wxid_abc")),
     "feishu": (("direct", "ou_abc"), lambda d: d._session_key(("direct", "ou_abc"))),
+    "pumble": (("direct", "U1"), lambda d: d._session_key(("direct", "U1"))),
 }
 
 #: The channels with a channel ``/agent`` pick store.
-_PICKING = frozenset({"telegram", "discord", "webex", "teams", "feishu"})
+_PICKING = frozenset({"telegram", "discord", "webex", "teams", "feishu", "pumble"})
 
 
 def _cases() -> tuple[ChannelCase, ...]:

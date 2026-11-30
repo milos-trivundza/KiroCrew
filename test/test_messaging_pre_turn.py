@@ -173,7 +173,7 @@ _SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "kiro_crew"
 #: mid-turn override parsing, attachment handling, media ingestion), and in
 #: several cases the busy path is not a plain ``on_busy(session_key)``.
 #: Listing them here would assert a migration that has not happened.
-_PRE_TURN_CHANNELS = ("webex", "imessage", "feishu")
+_PRE_TURN_CHANNELS = ("webex", "imessage", "feishu", "pumble")
 
 #: Rostered channels deliberately NOT on the shared helper: they run extra steps
 #: between the busy check and rotation, or their own busy checks from

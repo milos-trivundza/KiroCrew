@@ -48,7 +48,67 @@ from kiro_crew.messaging.conversation import ConversationState
 
 K = TypeVar("K")
 
-__all__ = ["resolve_pre_turn"]
+__all__ = ["resolve_pre_turn", "settled_session_key"]
+
+
+def _settle_rotation(
+    conv: ConversationState,
+    key: K,
+    *,
+    idle_minutes: int,
+    daily_reset_hour: int,
+    now: float | None,
+) -> None:
+    """The ONE ``maybe_rotate`` call this package makes.
+
+    Both public entry points below route through here so the rotation arguments
+    cannot drift apart, and so ``test_messaging_pre_turn`` can keep asserting that
+    no dispatcher calls ``maybe_rotate`` itself: a second copy of this call is a
+    second, unreviewed copy of the ordering contract.
+    """
+    conv.maybe_rotate(
+        key,
+        time.time() if now is None else now,
+        idle_minutes=idle_minutes,
+        daily_reset_hour=daily_reset_hour,
+    )
+
+
+def settled_session_key(
+    *,
+    conv: ConversationState,
+    key: K,
+    session_key_for: Callable[[K], str],
+    idle_minutes: int = 0,
+    daily_reset_hour: int = -1,
+    now: float | None = None,
+) -> str:
+    """Settle idle/daily rotation for *key*, then return its session key.
+
+    For a path that attaches a LATER side effect to a session without driving a
+    turn -- a subagent whose completion event arrives minutes from now, a task
+    runner that will post an approval notice. Such a caller cannot use
+    :func:`resolve_pre_turn` (it drives no turn and must not consume the busy
+    check) but needs the same guarantee: the PRE-rotation key can be one the very
+    next message abandons, so a result delivered to it lands in a conversation
+    nobody is reading, and reports success while doing it.
+
+    Deliberately NOT for a mid-turn busy check, which must ask about the CURRENT
+    generation -- rotating there could mint a new key, miss the running turn, and
+    let a second concurrent turn bypass steer/queue. Reading a stale key is safe;
+    WRITING to one is not.
+
+    ``maybe_rotate`` is time-based, so calling this twice while handling one
+    message is a no-op after the first.
+    """
+    _settle_rotation(
+        conv,
+        key,
+        idle_minutes=idle_minutes,
+        daily_reset_hour=daily_reset_hour,
+        now=now,
+    )
+    return session_key_for(key)
 
 
 async def resolve_pre_turn(
@@ -72,15 +132,17 @@ async def resolve_pre_turn(
     once after rotation); it must be a pure function of *key* plus the
     conversation generation, which is what makes the second call observe the
     rotation.
+    conv.maybe_rotate is not called here directly -- see :func:`_settle_rotation`.
     """
     session_key = session_key_for(key)
     if sessions.is_busy(session_key):
         await on_busy(session_key)
         return None
-    conv.maybe_rotate(
+    _settle_rotation(
+        conv,
         key,
-        time.time() if now is None else now,
         idle_minutes=idle_minutes,
         daily_reset_hour=daily_reset_hour,
+        now=now,
     )
     return session_key_for(key)

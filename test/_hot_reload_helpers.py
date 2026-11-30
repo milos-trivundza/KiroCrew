@@ -276,6 +276,15 @@ class FakeWeixinClient:
     pass
 
 
+class FakePumbleClient:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+
+    async def send_message(self, conversation_id: str, text: str, *args: Any, **kw: Any) -> str:
+        self.sent.append((conversation_id, text))
+        return "m1"
+
+
 # ------------------------------------------------------------------
 # The per-channel case table
 # ------------------------------------------------------------------
@@ -441,6 +450,8 @@ def channel_cases() -> tuple[ChannelCase, ...]:
     from kiro_crew.feishu.transport_dispatch import FeishuDispatcher
     from kiro_crew.imessage.transport import IMessageTransport
     from kiro_crew.imessage.transport_dispatch import IMessageDispatcher
+    from kiro_crew.pumble.transport import PumbleTransport
+    from kiro_crew.pumble.transport_dispatch import PumbleDispatcher
     from kiro_crew.teams.transport import TeamsTransport
     from kiro_crew.teams.transport_dispatch import TeamsDispatcher
     from kiro_crew.telegram.transport import TelegramTransport
@@ -768,7 +779,28 @@ def channel_cases() -> tuple[ChannelCase, ...]:
         ),
     )
 
-    return (telegram, discord, webex, teams, imessage, whatsapp, wecom, weixin, feishu)
+    pumble = ChannelCase(
+        name="pumble",
+        make_transport=_transport_factory(PumbleTransport, FakePumbleClient, "allowed_user_ids"),
+        make_dispatcher=_dispatcher_factory(PumbleDispatcher, "pumble", FakePumbleClient),
+        section_fields=_fields_factory("allowed_user_ids"),
+        boot=("U1",),
+        added=("U2",),
+        expect_boot=frozenset({"U1"}),
+        expect_added=frozenset({"U2"}),
+        boot_id="U1",
+        added_id="U2",
+        authorize=_authorizer("pumble", "C1"),
+        roster_key="allowed_user_ids",
+        audit_fields={"allowed_user_ids": ["U_secret"]},
+        audit_outcomes=("allow_list_changed",),
+        audit_secret="U_secret",
+        dm_scope_probe=_generation_probe(
+            lambda d: d._session_key(("direct", "U1")), ("direct", "U1")
+        ),
+    )
+
+    return (telegram, discord, webex, teams, imessage, whatsapp, wecom, weixin, feishu, pumble)
 
 
 def cases_with_toggle() -> tuple[ChannelCase, ...]:

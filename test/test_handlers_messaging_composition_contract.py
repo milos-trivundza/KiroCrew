@@ -152,6 +152,7 @@ _OWNER_MODULES = (
     "imessage_settings",
     "wecom_settings",
     "feishu_settings",
+    "pumble_settings",
     "channel_config_writes",
     "slack_workspace",
     "channel_folder_backfill",
@@ -232,6 +233,9 @@ _BASE_OWNERS: dict[str, tuple[str, ...]] = {
         api_feishu_config_save
 
         """.split()),
+    # Added after the split, so it moved no base name: its handlers are post-split
+    # surface, pinned by the route and re-export checks rather than by the digest.
+    "pumble_settings": (),
     "channel_config_writes": tuple("""
         _LockedSectionWrite _clean_id_list _mask_secret _threshold_pct_rejection
         _wide_env_refusal _write_env_or_roll_back _write_env_updates _write_env_updates_locked
@@ -415,7 +419,7 @@ def test_the_routes_and_the_package_reach_the_facade_objects() -> None:
     assert len({id(h) for h in served}) >= 28
     assert [h.__name__ for h in served if getattr(msg, h.__name__) is not h] == []
     reexports = _package_reexports()
-    assert len(reexports) == 53
+    assert len(reexports) == 55
     assert [n for n in reexports if getattr(handlers_pkg, n) is not getattr(msg, n)] == []
     server_names = _server_handler_names()
     assert {"api_spawn", "api_send_message"} <= server_names

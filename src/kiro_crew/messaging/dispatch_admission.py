@@ -139,8 +139,9 @@ def hold_inbound_callback(
 
 #: Every spelling a channel accepts for "abort the running turn". The union of
 #: the per-channel command tables (``/stop`` and ``/cancel`` everywhere, plus
-#: Discord's ``!`` bang forms and WeCom's ``停止``), owned here because the
-#: governance exemption below is channel-neutral.
+#: Discord's ``!`` bang forms, WeCom's ``停止`` and Pumble's namespaced
+#: ``/kiro stop``), owned here because the governance exemption below is
+#: channel-neutral.
 #:
 #: This is a MIRROR of data that lives in the channel packages, so it cannot be
 #: kept correct by intention alone. A channel whose own table carries a spelling
@@ -150,7 +151,7 @@ def hold_inbound_callback(
 #: inverts the dependency it exists to hold. So the tripwire lives in
 #: ``test_messaging_dispatch.py``, and it DISCOVERS the channel tables rather
 #: than listing them: a hand-picked list is blind to the channels it omits.
-_CANCEL_ALIASES = frozenset(("/stop", "/cancel", "!stop", "!cancel", "停止"))
+_CANCEL_ALIASES = frozenset(("/stop", "/cancel", "!stop", "!cancel", "停止", "/kiro stop"))
 
 
 def is_pure_cancel(text: str, *, has_attachments: bool = False) -> bool:

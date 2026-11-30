@@ -103,6 +103,7 @@ from kiro_crew.dashboard.messaging_api import feishu_settings as _owner_feishu_s
 from kiro_crew.dashboard.messaging_api import imessage_settings as _owner_imessage_settings
 from kiro_crew.dashboard.messaging_api import notifications as _owner_notifications
 from kiro_crew.dashboard.messaging_api import proactive_send as _owner_proactive_send
+from kiro_crew.dashboard.messaging_api import pumble_settings as _owner_pumble_settings
 from kiro_crew.dashboard.messaging_api import run_control as _owner_run_control
 from kiro_crew.dashboard.messaging_api import run_views as _owner_run_views
 from kiro_crew.dashboard.messaging_api import slack_settings as _owner_slack_settings
@@ -200,6 +201,12 @@ from kiro_crew.dashboard.messaging_api.proactive_send import (  # noqa: F401
     _with_source_line,
     api_delete_message,
     api_update_message,
+)
+from kiro_crew.dashboard.messaging_api.pumble_settings import (  # noqa: F401
+    _PUMBLE_CREDENTIAL_MAX_CHARS,
+    _pumble_config_save_locked,
+    api_pumble_config_get,
+    api_pumble_config_save,
 )
 from kiro_crew.dashboard.messaging_api.run_control import (  # noqa: F401
     _flag_collected_inline,
@@ -1110,6 +1117,7 @@ _facade_compose(
         _owner_imessage_settings,
         _owner_wecom_settings,
         _owner_feishu_settings,
+        _owner_pumble_settings,
         _owner_channel_config_writes,
         _owner_slack_workspace,
         _owner_channel_folder_backfill,

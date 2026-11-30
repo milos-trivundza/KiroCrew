@@ -330,6 +330,55 @@ export interface FeishuConfigSave {
   session_folder?: string
 }
 
+/**
+ * Pumble config as returned by GET /api/pumble/config (secrets masked).
+ *
+ * The shared BotChannelPanel's two secret slots carry Pumble's two env-only
+ * secrets: the PRIMARY slot (bot_token_*) is PUMBLE_ACCESS_TOKEN, the SECOND
+ * (bot_id_*) is PUMBLE_APP_KEY. The non-secret identifier (app_id) travels as a
+ * plain field alongside them. The bot's own user id is NOT a field at all: the
+ * backend reads it from the access token's workspaceUser claim.
+ * There is no endpoint field: the API base is fixed
+ * in the backend, overridable only by the PUMBLE_API_URL env var.
+ */
+export interface PumbleConfigData {
+  /** Handshake liveness, not a stored-credential probe — see DashboardState. */
+  connected: boolean
+  connect_error: string
+  configured: boolean
+  read_only: boolean
+  /** Primary secret slot = PUMBLE_ACCESS_TOKEN. */
+  bot_token_set: boolean
+  bot_token_preview: string
+  /** Second credential slot = PUMBLE_APP_KEY. */
+  bot_id_set: boolean
+  bot_id_preview: string
+  enabled: boolean
+  allowed_user_ids: string[]
+  /** Non-secret app identifier (env-first, config.json fallback). */
+  app_id: string
+  soft_threshold_pct: number
+  hard_threshold_pct: number
+  /** Sidebar folder this channel's sessions are filed into ("" = off, the default). */
+  session_folder?: string
+}
+
+/** Writable Pumble config fields sent to PUT /api/pumble/config. */
+export interface PumbleConfigSave {
+  bot_token: string
+  bot_token_clear: boolean
+  bot_id: string
+  bot_id_clear: boolean
+  app_id: string
+  app_id_clear: boolean
+  enabled: boolean
+  allowed_user_ids: string[]
+  soft_threshold_pct: number
+  hard_threshold_pct: number
+  /** Sidebar folder this channel's sessions are filed into ("" = off, the default). */
+  session_folder?: string
+}
+
 /** Webex config as returned by GET /api/webex/config (secret masked). */
 export interface WebexConfigData {
   connected: boolean
@@ -565,6 +614,9 @@ export function createMessagingEndpoints({ get, post, put, j }: ClientTransport)
     getWeComConfig: () => get('/api/wecom/config').then(j) as Promise<WeComConfigData>,
     getFeishuConfig: () => get('/api/feishu/config').then(j) as Promise<FeishuConfigData>,
     saveFeishuConfig: (body: Partial<FeishuConfigSave>) => put('/api/feishu/config', body).then(j) as Promise<{ ok: boolean; restart_required: boolean; verify_warning: string }>,
+    // Pumble integration config
+    getPumbleConfig: () => get('/api/pumble/config').then(j) as Promise<PumbleConfigData>,
+    savePumbleConfig: (body: Partial<PumbleConfigSave>) => put('/api/pumble/config', body).then(j) as Promise<{ ok: boolean; restart_required: boolean; verify_warning: string }>,
     saveWeComConfig: (body: Partial<WeComConfigSave>) => put('/api/wecom/config', body).then(j) as Promise<{ ok: boolean; restart_required: boolean; verify_warning: string }>,
     // Webex integration config
     getWebexConfig: () => get('/api/webex/config').then(j) as Promise<WebexConfigData>,

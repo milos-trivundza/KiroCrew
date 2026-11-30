@@ -8739,7 +8739,8 @@
       "wecom": "WeCom",
       "weixin": "WeChat",
       "whatsapp": "WhatsApp",
-      "feishu": "Feishu"
+      "feishu": "Feishu",
+      "pumble": "Pumble"
     },
     "sessionArchive": {
       "no_matches_for_query": "No matches for \"{{query}}\".",
@@ -9139,6 +9140,8 @@
         }
       },
       "botChannelPanel": {
+        "required_marker": "(required)",
+        "required_identifier_missing": "{{label}} is not set, so the {{channel}} channel cannot start. Fill it in below and restart the gateway.",
         "bot_token": "{{channel}} bot token",
         "channel_failed_to_start": "{{channel}} channel failed to start ({{error}}). Check the bot token and network access to {{host}}, then restart the gateway.",
         "configuration_is_saved_but_the_channel_is_not_ru": "Configuration is saved but the channel is not running. Restart the gateway to connect.",
@@ -10281,6 +10284,22 @@
         "group_empty_hint": "Group chats are on but no chat_id is listed, so no group is served. Add a chat_id, or turn the toggle off.",
         "guide_body": "In the Feishu developer console, create a <mono>custom app</mono> and open its <mono>Credentials & Basic Info</mono> page for the <mono>App ID</mono> and <mono>App Secret</mono> — paste both below. Then enable the <mono>Long connection</mono> event mode and subscribe to <mono>im.message.receive_v1</mono>. Each member’s <mono>open_id</mono> goes in the allow-list. The channel also needs its optional dependency: run <mono>pip install \"lark-oapi>=1.4,<2\"</mono> in the environment that runs the gateway, then restart it.",
         "open_developer_console": "Open Feishu developer console"
+      },
+      "pumblePanel": {
+        "description": "Chat with your agent from Pumble through a bot in your workspace. Kiro Crew connects out to Pumble over a WebSocket, so there's no public address or open port to set up.",
+        "token_label": "Pumble bot token",
+        "token_description": "Shown after you install the app (PUMBLE_ACCESS_TOKEN). Use the bot token, not the user token. It's long, so copy all of it.",
+        "token_placeholder": "Paste the bot token",
+        "app_key_label": "App key",
+        "app_key_description": "Shown with the App ID when you create the app (PUMBLE_APP_KEY).",
+        "app_key_placeholder": "Paste the App key",
+        "app_id_label": "App ID",
+        "app_id_description": "Shown when you create the app (PUMBLE_APP_ID). Not a secret.",
+        "app_id_placeholder": "Paste the App ID",
+        "allowlist_description": "Pumble user IDs allowed to message the bot. Empty = deny all (fail closed): everyone in the workspace can reach an installed app, so this list keeps the bot to the people you name.",
+        "empty_allowlist_hint": "No user IDs allowed yet, so the bot ignores every message. Add your Pumble user ID below.",
+        "guide_body": "In Pumble, create an app from the Kiro Crew manifest in the setup guide. Copy the <mono>App ID</mono> and <mono>App key</mono> it shows, then install the app and copy the <mono>bot token</mono>. Paste all three below and add your Pumble <mono>user ID</mono> to the allow-list.",
+        "open_workspace": "Open Pumble"
       },
       "shortcutsPanel": {
         "preset_double_shift": "Double Shift",

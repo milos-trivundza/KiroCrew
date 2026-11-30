@@ -31,6 +31,7 @@ const CHANNEL_BRAND: Record<string, string> = {
   weixin: 'Weixin',
   imessage: 'iMessage',
   feishu: 'Feishu',
+  pumble: 'Pumble',
 }
 
 /**

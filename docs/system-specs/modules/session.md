@@ -4542,7 +4542,7 @@ gen, dm_scope)`:
   (`MessagingConfig.idle_reset_minutes`), or a daily boundary
   (`daily_reset_hour`), decided by `should_rotate_generation()`.
 - **Explicit `/new` is durable on every DM channel.** Discord, Telegram, Teams,
-  Webex, Feishu, iMessage, WhatsApp, Weixin and WeCom persist the new generation as
+  Webex, Feishu, Pumble, iMessage, WhatsApp, Weixin and WeCom persist the new generation as
   a monotonic floor on the stable `SessionMap` bucket and await its flush before
   replying. A failed floor write leaves the in-memory bump intact but adds a
   restart-safety warning. A zero-turn generation creates no conversation-log row:

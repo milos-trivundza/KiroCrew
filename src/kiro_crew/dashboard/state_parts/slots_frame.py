@@ -55,6 +55,7 @@ _CHANNEL_LABELS = {
     "imessage": "iMessage",
     "whatsapp": "WhatsApp",
     "feishu": "Feishu",
+    "pumble": "Pumble",
 }
 
 
