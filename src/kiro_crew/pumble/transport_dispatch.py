@@ -34,10 +34,10 @@ so the busy path would otherwise fold "1"/"2" into the running turn as steering
 -- the decision would never reach the registry and the tool would deny itself on
 timeout instead.
 
-Sessions are keyed on the ROUTE, not on the peer alone: a DIRECT conversation the
-bot is in keys on the peer (``direct``, the identity the roster holds and the
-same one ``may_send_to`` re-checks at egress), while any other conversation keys
-on the conversation id (``forum``). Keying every conversation on the peer made
+Sessions are keyed on the ROUTE and the THREAD: every message is answered in a
+thread (its own, or a new one under it), and each thread is a session --
+``direct_topic`` in a DM, ``forum`` elsewhere. Keying every conversation on the peer
+made
 one agent context span the owner's DM and every channel they mentioned the bot
 in -- so private DM context could be repeated into a room, a mention in one
 channel was folded into a turn running in another, and approvals typed anywhere
@@ -49,6 +49,8 @@ Dependency direction is ``pumble -> messaging`` (allowed).
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 from kiro_crew.agent_switch_command import (
@@ -90,6 +92,7 @@ from kiro_crew.messaging.inbound_spool import InboundRoute
 from kiro_crew.messaging.link import (
     CHAT_TYPE_DIRECT,
     CHAT_TYPE_FORUM,
+    CHAT_TYPE_PRIVATE_TOPIC,
     ChannelLink,
     build_dm_session_key,
     seed_generation,
@@ -97,6 +100,7 @@ from kiro_crew.messaging.link import (
 from kiro_crew.messaging.pre_turn import resolve_pre_turn, settled_session_key
 from kiro_crew.messaging.queue_drain import owner_token
 from kiro_crew.messaging.queue_receipt import ReceiptQueue, receipt_address_key
+from kiro_crew.messaging.session_trust import add_trusted_session, is_session_trusted
 from kiro_crew.messaging.transport import InboundMessage
 from kiro_crew.pumble.client import (
     CHANNEL_TYPE_FORBIDDEN,
@@ -109,9 +113,11 @@ from kiro_crew.pumble.renderer import (
     PUMBLE_ACTION_DENY,
     PUMBLE_ACTION_OPTION,
     PUMBLE_ACTION_STOP,
+    PUMBLE_ACTION_TRUST,
     PumbleOfferLedger,
     PumbleRenderer,
     chosen_option_text,
+    offer_scope,
 )
 from kiro_crew.pumble.transport import PUMBLE_CAPABILITIES, PumbleInboundMessage
 from kiro_crew.safety_override import safety_override
@@ -149,9 +155,18 @@ if TYPE_CHECKING:
     from kiro_crew.pumble.transport import PumbleTransport
     from kiro_crew.session import SessionManager
 
-#: A conversation's session namespace, ``(chat_type, scope)``: ``(direct,
-#: user_id)`` for a DM the bot is in, ``(forum, conversation_id)`` otherwise.
+#: A conversation's session namespace, ``(chat_type, scope)``. See ``_route``.
 Route = tuple[str, str]
+
+#: The DM chat types: full context, and the peer is the only audience.
+_DM_CHAT_TYPES = (CHAT_TYPE_DIRECT, CHAT_TYPE_PRIVATE_TOPIC)
+
+#: The thread notices and command replies go to ("" = top level). Per message,
+#: because every frame is dispatched in its own task.
+_REPLY_THREAD: ContextVar[str] = ContextVar("pumble_reply_thread", default="")
+
+#: Bound on the per-thread maps below.
+_THREAD_MAP_LIMIT = 512
 
 logger = logging.getLogger(__name__)
 
@@ -249,6 +264,11 @@ class PumbleDispatcher:
         # "which option offer is live in this conversation" has to be held here to
         # survive long enough to be retired.
         self._offers = PumbleOfferLedger()
+        # Room threads the bot has answered in: a follow-up there needs no mention.
+        self._engaged_threads: OrderedDict[str, None] = OrderedDict()
+        # "{conversation}:{user}" -> route of that user's newest turn, for a
+        # command typed at the top level.
+        self._last_turns: OrderedDict[str, Route] = OrderedDict()
         # One-shot latch so the unknown-bot-id warning is logged once rather than
         # once per refused message.
         self._warned_missing_bot_id = False
@@ -303,7 +323,7 @@ class PumbleDispatcher:
             logger.error("pumble: advisory notice dropped, dispatcher has no client")
             return
         try:
-            await self.client.send_message(conversation_id, text)
+            await self.client.send_message(conversation_id, text, _REPLY_THREAD.get() or None)
         except Exception:
             # ERROR with a traceback, not a bare class name: a swallowed advisory
             # is indistinguishable from a command that never arrived, which is
@@ -320,7 +340,9 @@ class PumbleDispatcher:
         if self.client is None:
             return False
         try:
-            return bool(await self.client.send_message(conversation_id, text))
+            return bool(
+                await self.client.send_message(conversation_id, text, _REPLY_THREAD.get() or None)
+            )
         except Exception:
             logger.error("pumble: reply not delivered", exc_info=True)
             return False
@@ -561,10 +583,14 @@ class PumbleDispatcher:
                     from_option=True,
                 )
             return
+        # A press names its message, not its thread; the renderer recorded it.
+        thread_root = self._offers.thread_of(interaction.message_id)
+        _REPLY_THREAD.set(thread_root)
         route = self._route(
             interaction.user_id,
             interaction.conversation_id,
             await self._channel_type(interaction.conversation_id),
+            thread_root,
         )
         if interaction.on_action == PUMBLE_ACTION_STOP:
             await self._handle_command(
@@ -579,9 +605,14 @@ class PumbleDispatcher:
                 route,
             )
             return
-        if interaction.on_action not in (PUMBLE_ACTION_APPROVE, PUMBLE_ACTION_DENY):
+        if interaction.on_action not in (
+            PUMBLE_ACTION_APPROVE,
+            PUMBLE_ACTION_DENY,
+            PUMBLE_ACTION_TRUST,
+        ):
             return
-        approved = interaction.on_action == PUMBLE_ACTION_APPROVE
+        trust = interaction.on_action == PUMBLE_ACTION_TRUST
+        approved = interaction.on_action in (PUMBLE_ACTION_APPROVE, PUMBLE_ACTION_TRUST)
         rid, _, nonce = interaction.value.partition(":")
         session_key = self._session_key(route)
         resolved = _APPROVALS.resolve(
@@ -590,10 +621,36 @@ class PumbleDispatcher:
             request_id=rid or None,
             expected_nonce=nonce,
         )
-        await self._notify(
-            interaction.conversation_id,
-            ("✅ Approved." if approved else "🚫 Denied.") if resolved else _APPROVAL_NOT_PENDING,
+        if not resolved:
+            # A stale press grants nothing, Trust included.
+            await self._notify(interaction.conversation_id, _APPROVAL_NOT_PENDING)
+            return
+        if trust:
+            # No await since the resolve, so the turn's next tool is covered.
+            trust = self._grant_trust(session_key, interaction.user_id)
+        if trust:
+            reply = "🤝 Trusted — the rest of this thread's tools auto-approve."
+        else:
+            reply = "✅ Approved." if approved else "🚫 Denied."
+        await self._notify(interaction.conversation_id, reply)
+
+    def _grant_trust(self, session_key: str, user_id: str) -> bool:
+        """Grant per-session Trust and audit it; whether the grant was made."""
+        try:
+            add_trusted_session(session_key, self.sessions, strict=True)
+            granted = True
+        except Exception as exc:
+            logger.warning("pumble Trust grant failed: %s", type(exc).__name__)
+            granted = False
+        sel().log_api_access(
+            caller=user_id or "unknown",
+            operation="pumble.trust_session",
+            outcome="allowed" if granted else "error",
+            source="pumble",
+            resources=f"session={session_key}",
+            error="" if granted else "grant_failed",
         )
+        return granted
 
     async def _collapse_option_offer(self, interaction: "PumbleInteraction") -> None:
         """Rewrite a pressed offer to show only the option that was chosen.
@@ -615,7 +672,12 @@ class PumbleDispatcher:
             return
         if interaction.source_type != "MESSAGE":
             return
-        self._offers.forget(interaction.conversation_id, interaction.message_id)
+        self._offers.forget(
+            offer_scope(
+                interaction.conversation_id, self._offers.thread_of(interaction.message_id)
+            ),
+            interaction.message_id,
+        )
         try:
             await self.client.edit_message(
                 interaction.conversation_id,
@@ -721,6 +783,8 @@ class PumbleDispatcher:
         if activation == ACTIVATION_MENTION:
             if addressed:
                 return True
+            if not is_direct and msg.thread_id and self._is_engaged(conversation_id, msg.thread_id):
+                return True  # a follow-up in a thread the bot answered; `off` stays off
             if not (getattr(self.client, "bot_user_id", "") or ""):
                 # In `mention` mode an unknown bot id makes the conversation
                 # UNREACHABLE: nothing can match, so every message is refused and
@@ -814,8 +878,13 @@ class PumbleDispatcher:
         return bool(bot_user_id) and bot_user_id in members
 
     @staticmethod
-    def _route(user_id: str, conversation_id: str, channel_type: str) -> Route:
+    def _route(
+        user_id: str, conversation_id: str, channel_type: str, thread_root: str = ""
+    ) -> Route:
         """The session namespace for a message, as ``(chat_type, scope)``.
+
+        With *thread_root* each thread is its own session: ``(direct_topic,
+        "{user}:{root}")`` in a DM, ``(forum, "{conversation}:{root}")`` elsewhere.
 
         A DIRECT/SELF conversation keys on the PEER under ``direct``, which is the
         shape ``may_send_to`` reads its principal from. Every other conversation --
@@ -827,8 +896,30 @@ class PumbleDispatcher:
         into the cross-channel DM bucket either.
         """
         if channel_type in DIRECT_CHANNEL_TYPES:
+            if thread_root:
+                return CHAT_TYPE_PRIVATE_TOPIC, f"{user_id}:{thread_root}"
             return CHAT_TYPE_DIRECT, user_id
+        if thread_root:
+            return CHAT_TYPE_FORUM, f"{conversation_id}:{thread_root}"
         return CHAT_TYPE_FORUM, conversation_id
+
+    @staticmethod
+    def _reply_root(msg: InboundMessage) -> str:
+        """The thread *msg* is answered in: its own, else a new one under it."""
+        return msg.thread_id or str(getattr(msg, "message_id", "") or "")
+
+    @staticmethod
+    def _remember_bounded(store: OrderedDict[str, Any], key: str, value: Any) -> None:
+        store.pop(key, None)
+        store[key] = value
+        while len(store) > _THREAD_MAP_LIMIT:
+            store.popitem(last=False)
+
+    def _is_engaged(self, conversation_id: str, thread_root: str) -> bool:
+        return f"{conversation_id}:{thread_root}" in self._engaged_threads
+
+    def _mark_engaged(self, conversation_id: str, thread_root: str) -> None:
+        self._remember_bounded(self._engaged_threads, f"{conversation_id}:{thread_root}", None)
 
     def _mentions_bot(self, msg: InboundMessage) -> bool:
         """Whether this message addresses the bot directly.
@@ -887,7 +978,9 @@ class PumbleDispatcher:
         channel_type = await self._channel_type(conversation_id)
         if not self._surface_permits(msg, channel_type):
             return
-        route = self._route(user_id, conversation_id, channel_type)
+        thread_root = self._reply_root(msg)
+        _REPLY_THREAD.set(thread_root)
+        route = self._route(user_id, conversation_id, channel_type, thread_root)
         if (
             channel_type in DIRECT_CHANNEL_TYPES
             and self.transport is not None
@@ -912,7 +1005,12 @@ class PumbleDispatcher:
         if not from_option:
             parsed = parse_command(text)
             if parsed is not None:
-                await self._handle_command(msg, *parsed, route)
+                target = route
+                if not msg.thread_id:
+                    # Answered where it was typed; acts on the user's newest thread.
+                    _REPLY_THREAD.set("")
+                    target = self._last_turns.get(f"{conversation_id}:{user_id}", route)
+                await self._handle_command(msg, *parsed, target)
                 return
 
             # An approval answer MUST be read before resolve_pre_turn. The session
@@ -928,6 +1026,10 @@ class PumbleDispatcher:
         # silenced by a channel's activation mode. Only an ORDINARY message is gated.
         if not self._mode_permits(msg, channel_type, addressed=from_option):
             return
+        if channel_type not in DIRECT_CHANNEL_TYPES and thread_root:
+            self._mark_engaged(conversation_id, thread_root)
+        if thread_root:
+            self._remember_bounded(self._last_turns, f"{conversation_id}:{user_id}", route)
 
         # Busy check, then rotation, then a re-derived key -- the ordering and
         # the reasons it matters live in messaging.pre_turn.
@@ -944,7 +1046,7 @@ class PumbleDispatcher:
         if session_key is None:
             return  # folded into the running turn
         agent = self._resolve_agent(route)
-        thread_root_id = msg.thread_id or None
+        thread_root_id = thread_root or None
 
         if self.client is None:
             logger.error("pumble: dispatcher has no client; dropping turn")
@@ -985,18 +1087,22 @@ class PumbleDispatcher:
                 renderer=renderer,
                 approval_mode=self.approval_mode,
                 decider=SessionApprovalDecider(_APPROVALS, session_key=session_key),
-                auto_approve_session=lambda: safety_override().is_active(),
+                auto_approve_session=lambda: (
+                    safety_override().is_active() or is_session_trusted(session_key)
+                ),
                 persist=lambda user_text, reply, is_new: self._persist_turn(
                     session_key, user_text, reply, is_new, agent
                 ),
                 notice=lambda sk, provider: self._maybe_notice(msg, sk, provider, route),
-                origin_conversation=self._origin_mirror_link(conversation_id),
+                origin_conversation=self._origin_mirror_link(
+                    conversation_id, route, thread_root, user_id
+                ),
                 audit_caller=f"pumble:{user_id}",
                 # Private context is withheld whenever the SESSION is shared: a
                 # channel turn's memory, lessons and skills would otherwise be
                 # assembled into a reply everyone in the channel reads. A DM keeps
                 # the full context.
-                minimal_context=route[0] != CHAT_TYPE_DIRECT,
+                minimal_context=route[0] not in _DM_CHAT_TYPES,
                 inbound_route=inbound_route,
                 after_persist=_surface_new_session,
             ),
@@ -1089,14 +1195,23 @@ class PumbleDispatcher:
         """The agent *route* runs: its ``/kiro agent`` pick, else the configured one."""
         return self._agent_picks.resolve(route, self._configured_agent(route))
 
-    def _origin_mirror_link(self, conversation_id: str) -> ChannelLink:
-        """This conversation as a link, for the origin + outbound-mirror bind.
+    @staticmethod
+    def _origin_mirror_link(
+        conversation_id: str, route: Route, thread_root: str, user_id: str
+    ) -> ChannelLink:
+        """This conversation thread as a link, for the origin + outbound-mirror bind.
 
-        Defined once and reused so a release can match it by value; a second
-        spelling of "this conversation" would let the release miss the binding
-        this wrote.
+        Defined once and reused so a release can match it by value. A DM thread's
+        key names no principal, so the link carries the peer (signed with the
+        bind); a room link names nobody, so ``may_send_to`` keeps refusing it.
         """
-        return ChannelLink("pumble", channel_id=conversation_id)
+        principal = user_id if route[0] in _DM_CHAT_TYPES and user_id else None
+        return ChannelLink(
+            "pumble",
+            channel_id=conversation_id,
+            thread_id=thread_root or None,
+            principal=principal,
+        )
 
     def _rotated_session_key(self, route: Route) -> str:
         """Settle idle/daily rotation for *route*, then return its session key.

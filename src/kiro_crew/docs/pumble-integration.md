@@ -208,6 +208,16 @@ The visibility rule is not configurable, and refusals are recorded as
 security-audit events, so "the bot ignored me" can be told apart from "the bot
 never received it" — inspect them with `kirocrew security events`.
 
+The bot answers in a thread under your message, and each thread is its own
+conversation: start a new message for a new topic. In a channel, replies in a thread
+the bot has answered need no @mention.
+
+Approval prompts offer **Approve**, **Deny** and **Trust session**, which
+auto-approves the rest of that thread until the gateway restarts.
+
+Each thread is also a dashboard session. Messages sent there reach a DM thread, but
+not a channel thread.
+
 Three modes are supported — `always` (answer everything), `mention` (answer only
 when the bot is @mentioned), and `off` (ignore, even a mention).
 

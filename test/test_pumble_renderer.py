@@ -59,11 +59,20 @@ class FakeClient:
         text: str,
         user_id: str,
         blocks: list[dict[str, Any]] | None = None,
+        thread_root_id: str | None = None,
     ) -> str:
-        self.ephemerals.append({"text": text, "blocks": blocks, "user_id": user_id})
+        self.ephemerals.append(
+            {"text": text, "blocks": blocks, "user_id": user_id, "thread": thread_root_id}
+        )
         return "e-1"
 
-    async def delete_ephemeral(self, conversation_id: str, message_id: str, user_id: str) -> None:
+    async def delete_ephemeral(
+        self,
+        conversation_id: str,
+        message_id: str,
+        user_id: str,
+        thread_root_id: str | None = None,
+    ) -> None:
         return None
 
     async def add_reaction(self, message_id: str, code: str) -> None:

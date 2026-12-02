@@ -149,7 +149,7 @@ class TestPressedOfferCollapse:
     async def test_a_press_on_a_persisted_offer_collapses_it(self) -> None:
         client = FakeEditClient()
         dispatcher = self._dispatcher(client)
-        dispatcher._offers.record("C-conv", "m-offer", "stale")
+        dispatcher._offers.record("C-conv:", "m-offer", "stale")
 
         await dispatcher._collapse_option_offer(
             PumbleInteraction(
@@ -167,7 +167,7 @@ class TestPressedOfferCollapse:
         assert message_id == "m-offer"
         assert "Get Belgrade weather" in text
         # Decided, so the next offer must not spend a request retiring it again.
-        assert dispatcher._offers.take("C-conv") is None
+        assert dispatcher._offers.take("C-conv:") is None
 
     @pytest.mark.asyncio
     async def test_a_press_on_an_ephemeral_offer_is_not_edited(self) -> None:

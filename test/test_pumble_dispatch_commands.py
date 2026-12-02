@@ -38,8 +38,9 @@ OWNER = "U-owner"
 BOT_DM = "C-bot-dm"
 ROOM = "C-room"
 _TYPES = {BOT_DM: "DIRECT", ROOM: "PUBLIC"}
-DM_KEY = f"pumble:kirocrew:direct:{OWNER}"
-DM_ROUTE = ("direct", OWNER)
+# Every DM message is answered in a thread; a top-level one ("m-in") roots its own.
+DM_KEY = f"pumble:kirocrew:direct_topic:{OWNER}:m-in"
+DM_ROUTE = ("direct_topic", f"{OWNER}:m-in")
 
 
 class _FakeClient:
@@ -628,6 +629,11 @@ def _press(action: str, value: str, *, message_id: str = "e-1") -> PumbleInterac
 
 
 class TestApprovalPress:
+    @pytest.fixture(autouse=True)
+    def _prompt_in_thread(self, dispatcher: Any) -> None:
+        # The renderer records the prompt's thread when it posts it.
+        dispatcher._offers.note_thread("e-1", "m-in")
+
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         ("action", "approved", "reply"),
@@ -1109,3 +1115,59 @@ class TestCompact:
 
         assert await self._compact(dispatcher) == ["⚠️ Compaction failed — please try again."]
         assert dispatcher.sessions.released == [DM_KEY]
+
+
+class TestTrustPress:
+    @pytest.fixture(autouse=True)
+    def _clean(self, dispatcher: Any) -> Any:
+        from kiro_crew.messaging import session_trust
+
+        dispatcher._offers.note_thread("e-1", "m-in")
+        dispatcher.sessions.set_approval_policy = lambda *_a, **_k: None
+        yield
+        session_trust._trusted_sessions.clear()
+
+    @pytest.mark.asyncio
+    async def test_trust_approves_this_tool_and_trusts_the_session(
+        self, dispatcher: Any, approvals: Any
+    ) -> None:
+        from kiro_crew.messaging.session_trust import is_session_trusted
+        from kiro_crew.pumble.renderer import PUMBLE_ACTION_TRUST
+
+        nonce = approvals.reserve(DM_KEY, "r1")
+        fut = approvals._pending[approvals.key(DM_KEY, "r1")]
+
+        await dispatcher.handle_interaction(_press(PUMBLE_ACTION_TRUST, f"r1:{nonce}"))
+
+        assert fut.done() and fut.result() is True
+        assert is_session_trusted(DM_KEY)
+        assert _sent_texts(dispatcher) == [
+            "🤝 Trusted — the rest of this thread's tools auto-approve."
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_stale_trust_press_grants_nothing(
+        self, dispatcher: Any, approvals: Any
+    ) -> None:
+        from kiro_crew.messaging.session_trust import is_session_trusted
+        from kiro_crew.pumble.renderer import PUMBLE_ACTION_TRUST
+
+        approvals.reserve(DM_KEY, "r1")
+
+        await dispatcher.handle_interaction(_press(PUMBLE_ACTION_TRUST, "r1:not-the-nonce"))
+
+        assert not is_session_trusted(DM_KEY)
+        assert _sent_texts(dispatcher) == [td._APPROVAL_NOT_PENDING]
+
+    @pytest.mark.asyncio
+    async def test_a_trusted_session_turn_auto_approves(
+        self, dispatcher: Any, turns: list[Any]
+    ) -> None:
+        from kiro_crew.messaging.session_trust import add_trusted_session
+
+        await dispatcher.handle_message(_msg(BOT_DM, "first"))
+        assert turns[0].auto_approve_session() is False
+
+        add_trusted_session(turns[0].session_key)
+
+        assert turns[0].auto_approve_session() is True

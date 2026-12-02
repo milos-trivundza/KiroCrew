@@ -110,3 +110,17 @@ def test_slash_command_without_routable_ids_is_refused() -> None:
 def test_garbage_is_refused_without_raising() -> None:
     for raw in ("", "pong", "{", "[]", '{"payload": "not-a-dict"}'):
         assert parse_slash_command_frame(raw) is None
+
+
+def test_a_top_level_slash_command_has_no_thread() -> None:
+    parsed = parse_slash_command_frame(_SLASH_FRAME)
+    assert parsed is not None
+    assert parsed[0].thread_root_id == ""
+
+
+def test_a_slash_command_typed_in_a_thread_keeps_its_thread() -> None:
+    frame = json.loads(_SLASH_FRAME)
+    frame["payload"]["threadRootId"] = "9999aaaa9999bbbb9999cccc"
+    parsed = parse_slash_command_frame(json.dumps(frame))
+    assert parsed is not None
+    assert parsed[0].thread_root_id == "9999aaaa9999bbbb9999cccc"

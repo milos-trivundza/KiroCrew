@@ -40,6 +40,7 @@ from kiro_crew.messaging.renderer import (
     apply_options_cap,
     split_options_trailer,
 )
+from kiro_crew.messaging.session_trust import trust_permitted
 from kiro_crew.messaging.split import split_markdown_safe
 from kiro_crew.messaging.transport import TransportCapabilities
 
@@ -47,6 +48,7 @@ from kiro_crew.messaging.transport import TransportCapabilities
 #: them, so they live in one place rather than being spelled twice.
 PUMBLE_ACTION_APPROVE = "kirocrew_tool_approve"
 PUMBLE_ACTION_DENY = "kirocrew_tool_deny"
+PUMBLE_ACTION_TRUST = "kirocrew_tool_trust"
 PUMBLE_ACTION_STOP = "kirocrew_stop_turn"
 PUMBLE_ACTION_OPTION = "kirocrew_option"
 
@@ -91,8 +93,13 @@ def chosen_option_text(choice: str) -> str:
     return f"✅ {choice}"
 
 
+def offer_scope(conversation_id: str, thread_root_id: str | None) -> str:
+    """The ledger key for a live offer: one per conversation THREAD."""
+    return f"{conversation_id}:{thread_root_id or ''}"
+
+
 class PumbleOfferLedger:
-    """The newest live option offer per conversation, so it can be retired.
+    """The newest live option offer per conversation thread (:func:`offer_scope`).
 
     A renderer is built per turn, so "which offer is currently live here" cannot
     live on it -- the dispatcher owns one ledger for the channel's lifetime.
@@ -252,7 +259,9 @@ class PumbleRenderer(Renderer):
                         ],
                     },
                 ],
+                thread_root_id=self._thread_root_id,
             )
+            self._note_offer_thread(self._thinking_id)
         except Exception:
             logger.debug("Pumble: thinking indicator not posted", exc_info=True)
 
@@ -266,9 +275,14 @@ class PumbleRenderer(Renderer):
         if not message_id:
             return
         try:
-            await self._client.delete_ephemeral(self._conversation_id, message_id, self._user_id)
+            await self._client.delete_ephemeral(
+                self._conversation_id,
+                message_id,
+                self._user_id,
+                thread_root_id=self._thread_root_id,
+            )
         except Exception:
-            logger.debug("Pumble: thinking indicator not removed", exc_info=True)
+            logger.warning("Pumble: thinking indicator not removed", exc_info=True)
 
     # -- Output event handlers ----------------------------------------------
 
@@ -349,6 +363,19 @@ class PumbleRenderer(Renderer):
                         "value": f"{rid}:{nonce}",
                         "style": "danger",
                     },
+                    # Only when policy lets a session hold Trust.
+                    *(
+                        [
+                            {
+                                "type": "button",
+                                "text": {"type": "plain_text", "text": "Trust session"},
+                                "onAction": PUMBLE_ACTION_TRUST,
+                                "value": f"{rid}:{nonce}",
+                            }
+                        ]
+                        if trust_permitted()
+                        else []
+                    ),
                 ],
             },
         ]
@@ -357,11 +384,18 @@ class PumbleRenderer(Renderer):
                 # Ephemeral: the prompt is for the owner alone and Pumble does not
                 # persist it, so a resolved prompt's buttons do not linger in
                 # history for someone to press again.
-                await self._client.send_ephemeral(
-                    self._conversation_id, text, self._user_id, blocks
+                prompt_id = await self._client.send_ephemeral(
+                    self._conversation_id,
+                    text,
+                    self._user_id,
+                    blocks,
+                    thread_root_id=self._thread_root_id,
                 )
             else:
-                await self._client.send_message(self._conversation_id, text, self._thread_root_id)
+                prompt_id = await self._client.send_message(
+                    self._conversation_id, text, self._thread_root_id
+                )
+            self._note_offer_thread(prompt_id)
         except Exception:
             # The prompt is the only way the owner can answer, so a failure to
             # deliver it must be loud: the turn will deny on timeout and the log
@@ -468,10 +502,18 @@ class PumbleRenderer(Renderer):
                 )
                 self._note_offer_thread(posted)
                 if posted and self._offers is not None:
-                    self._offers.record(self._conversation_id, posted, _superseded_text(choices))
+                    self._offers.record(
+                        offer_scope(self._conversation_id, self._thread_root_id),
+                        posted,
+                        _superseded_text(choices),
+                    )
                 return
             posted = await self._client.send_ephemeral(
-                self._conversation_id, OPTIONS_TEXT, self._user_id, blocks
+                self._conversation_id,
+                OPTIONS_TEXT,
+                self._user_id,
+                blocks,
+                thread_root_id=self._thread_root_id,
             )
             self._note_offer_thread(posted)
         except Exception:
@@ -509,7 +551,7 @@ class PumbleRenderer(Renderer):
         """
         if self._offers is None:
             return
-        previous = self._offers.take(self._conversation_id)
+        previous = self._offers.take(offer_scope(self._conversation_id, self._thread_root_id))
         if previous is None:
             return
         message_id, superseded_text = previous

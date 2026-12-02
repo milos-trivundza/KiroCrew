@@ -150,7 +150,8 @@ class TestRouteScopedSessions:
 
         await dispatcher.handle_message(_msg(ROOM, "summarise this"))
 
-        assert [t.session_key for t in turns] == [f"pumble:kirocrew:forum:{ROOM}"]
+        # A top-level room message starts a thread under itself, keyed on it.
+        assert [t.session_key for t in turns] == [f"pumble:kirocrew:forum:{ROOM}:m-in"]
 
 
 class TestTypedApprovalScope:
@@ -158,7 +159,7 @@ class TestTypedApprovalScope:
 
     @pytest.fixture
     def pending(self, dispatcher: Any) -> Any:
-        key = dispatcher._session_key(dispatcher._route(OWNER, BOT_DM, "DIRECT"))
+        key = dispatcher._session_key(dispatcher._route(OWNER, BOT_DM, "DIRECT", "m-in"))
         yield key
         td._APPROVALS.discard_reservations(key)
 
@@ -322,7 +323,7 @@ class _RaisingReactions:
     async def send_ephemeral(self, *_: Any, **__: Any) -> str:
         return "e-1"
 
-    async def delete_ephemeral(self, *_: Any) -> None:
+    async def delete_ephemeral(self, *_: Any, **__: Any) -> None:
         return None
 
     async def send_message(self, conversation_id: str, text: str, *_: Any, **__: Any) -> str:
@@ -493,3 +494,193 @@ class TestTurnCarriesItsInboundRoute:
             "hi",
             "m-in",
         )
+
+
+def _room_msg(text: str, *, thread_id: str | None = None, message_id: str = "m-top") -> Any:
+    return PumbleInboundMessage(
+        channel_type="pumble",
+        user_id=OWNER,
+        conversation_id=ROOM,
+        text=text,
+        thread_id=thread_id,
+        message_id=message_id,
+    )
+
+
+def _mention(text: str, **kw: Any) -> Any:
+    msg = _room_msg(text, **kw)
+    msg.blocks = [{"type": "rich_text", "elements": [{"type": "user", "user_id": BOT}]}]
+    return msg
+
+
+class TestRoomThreads:
+    """A room conversation is answered in a thread, and each thread is a session."""
+
+    @pytest.fixture
+    def threaded_sends(self, dispatcher: Any) -> list[tuple[str, str, str | None]]:
+        sent: list[tuple[str, str, str | None]] = []
+
+        async def _send(
+            conversation_id: str, text: str, thread_root_id: Any = None, *_: Any
+        ) -> str:
+            sent.append((conversation_id, text, thread_root_id))
+            return "m-sent"
+
+        dispatcher.client.send_message = _send
+        return sent
+
+    @pytest.mark.asyncio
+    async def test_a_top_level_room_message_is_answered_in_a_thread_under_it(
+        self, dispatcher: Any, turns: list[Any]
+    ) -> None:
+        await dispatcher.handle_message(_mention("hi", message_id="m-top"))
+
+        assert turns[0].renderer._thread_root_id == "m-top"
+        assert turns[0].session_key == f"pumble:kirocrew:forum:{ROOM}:m-top"
+
+    @pytest.mark.asyncio
+    async def test_a_thread_reply_stays_in_its_thread_and_session(
+        self, dispatcher: Any, turns: list[Any]
+    ) -> None:
+        await dispatcher.handle_message(_mention("more", thread_id="T-1", message_id="m-2"))
+
+        assert turns[0].renderer._thread_root_id == "T-1"
+        assert turns[0].session_key == f"pumble:kirocrew:forum:{ROOM}:T-1"
+
+    @pytest.mark.asyncio
+    async def test_two_threads_in_one_room_do_not_share_a_session(
+        self, dispatcher: Any, turns: list[Any]
+    ) -> None:
+        await dispatcher.handle_message(_mention("a", thread_id="T-1"))
+        await dispatcher.handle_message(_mention("b", thread_id="T-2"))
+
+        assert turns[0].session_key != turns[1].session_key
+
+    @pytest.mark.asyncio
+    async def test_a_dm_message_is_answered_in_a_thread_under_it(
+        self, dispatcher: Any, turns: list[Any]
+    ) -> None:
+        await dispatcher.handle_message(_msg(BOT_DM, "hi", members=(OWNER, BOT)))
+
+        assert turns[0].renderer._thread_root_id == "m-in"
+        assert turns[0].session_key == f"pumble:kirocrew:direct_topic:{OWNER}:m-in"
+
+    @pytest.mark.asyncio
+    async def test_a_dm_thread_keeps_full_context(self, dispatcher: Any, turns: list[Any]) -> None:
+        await dispatcher.handle_message(_msg(BOT_DM, "hi", members=(OWNER, BOT)))
+
+        assert turns[0].minimal_context is False
+
+    @pytest.mark.asyncio
+    async def test_a_top_level_command_is_answered_at_the_top_level(
+        self, dispatcher: Any, turns: list[Any], threaded_sends: list[Any]
+    ) -> None:
+        await dispatcher.handle_message(_mention("start", message_id="m-top"))
+        await dispatcher.handle_message(_room_msg("/kiro help", message_id="m-cmd"))
+
+        assert [(c, t) for c, _, t in threaded_sends] == [(ROOM, None)]
+
+    @pytest.mark.asyncio
+    async def test_a_top_level_command_acts_on_the_newest_thread(
+        self, dispatcher: Any, turns: list[Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        seen: list[Any] = []
+
+        async def _cmd(msg: Any, sub: str, arg: str, route: Any) -> None:
+            seen.append((sub, route))
+
+        monkeypatch.setattr(dispatcher, "_handle_command", _cmd)
+        await dispatcher.handle_message(_mention("start", message_id="m-top"))
+        await dispatcher.handle_message(_room_msg("/kiro stop", message_id="m-cmd"))
+
+        assert seen == [("stop", ("forum", f"{ROOM}:m-top"))]
+
+    @pytest.mark.asyncio
+    async def test_a_follow_up_in_an_answered_thread_needs_no_mention(
+        self, dispatcher: Any, turns: list[Any]
+    ) -> None:
+        await dispatcher.handle_message(_mention("start", message_id="m-top"))
+        await dispatcher.handle_message(_room_msg("and then?", thread_id="m-top", message_id="m-3"))
+
+        assert [t.user_text for t in turns] == ["start", "and then?"]
+
+    @pytest.mark.asyncio
+    async def test_an_unmentioned_reply_in_a_thread_the_bot_never_joined_is_ignored(
+        self, dispatcher: Any, turns: list[Any]
+    ) -> None:
+        await dispatcher.handle_message(_room_msg("chatter", thread_id="T-other"))
+
+        assert turns == []
+
+    @pytest.mark.asyncio
+    async def test_an_engaged_thread_does_not_lift_off(
+        self, dispatcher: Any, turns: list[Any]
+    ) -> None:
+        await dispatcher.handle_message(_mention("start", message_id="m-top"))
+        dispatcher.cfg.pumble.channel_activation = {ROOM: "off"}
+
+        await dispatcher.handle_message(_room_msg("more", thread_id="m-top"))
+
+        assert [t.user_text for t in turns] == ["start"]
+
+    @pytest.mark.asyncio
+    async def test_a_command_in_a_thread_is_answered_in_that_thread(
+        self, dispatcher: Any, threaded_sends: list[Any]
+    ) -> None:
+        await dispatcher.handle_message(_room_msg("/kiro ping", thread_id="T-1"))
+
+        assert threaded_sends == [(ROOM, "🏓 pong", "T-1")]
+
+    @pytest.mark.asyncio
+    async def test_an_approve_press_resolves_the_thread_session(
+        self, dispatcher: Any, threaded_sends: list[Any]
+    ) -> None:
+        key = dispatcher._session_key(dispatcher._route(OWNER, ROOM, "PUBLIC", "T-1"))
+        nonce = td._APPROVALS.reserve(key, "r1")
+        dispatcher._offers.note_thread("e-prompt", "T-1")
+        try:
+            await dispatcher.handle_interaction(
+                PumbleInteraction(
+                    conversation_id=ROOM,
+                    user_id=OWNER,
+                    on_action=td.PUMBLE_ACTION_APPROVE,
+                    value=f"r1:{nonce}",
+                    message_id="e-prompt",
+                    source_type="EPHEMERAL_MESSAGE",
+                )
+            )
+        finally:
+            td._APPROVALS.discard_reservations(key)
+
+        assert threaded_sends == [(ROOM, "✅ Approved.", "T-1")]
+
+
+class TestDashboardMirrorReachesTheThread:
+    """A dashboard turn on a Pumble session is mirrored into the session's thread."""
+
+    def _recipient(self, dispatcher: Any, route: Any, conversation_id: str, root: str) -> Any:
+        from dataclasses import replace
+
+        from kiro_crew.dashboard.chat_turn import recipient
+        from kiro_crew.mirror_admission import sign_mirror_admission
+
+        key = dispatcher._session_key(route)
+        link = dispatcher._origin_mirror_link(conversation_id, route, root, OWNER)
+        link = replace(link, admission=sign_mirror_admission(key, link) or None)
+        principal = recipient._recipient_principal(key, link, dispatcher.transport)
+        return link, principal
+
+    def test_a_dm_thread_link_names_its_thread_and_admits_the_peer(self, dispatcher: Any) -> None:
+        route = dispatcher._route(OWNER, BOT_DM, "DIRECT", "T-1")
+        link, principal = self._recipient(dispatcher, route, BOT_DM, "T-1")
+
+        assert (link.channel_id, link.thread_id) == (BOT_DM, "T-1")
+        assert principal == OWNER
+        assert dispatcher.transport.may_send_to(BOT_DM, "T-1", principal=principal)
+
+    def test_a_room_thread_link_is_never_admitted(self, dispatcher: Any) -> None:
+        route = dispatcher._route(OWNER, ROOM, "PUBLIC", "T-1")
+        link, principal = self._recipient(dispatcher, route, ROOM, "T-1")
+
+        assert link.principal is None
+        assert not dispatcher.transport.may_send_to(ROOM, "T-1", principal=principal)

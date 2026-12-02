@@ -7486,20 +7486,28 @@ halves.
 - **Mode:** `always` / `mention` / `off`. A DM with the bot follows
   `pumble.dm_activation` (default `always`), anything else defaults to `mention`,
   and `pumble.channel_activation` overrides per conversation id. A `/kiro` command
-  and a typed approval answer skip this half; an option press counts as a mention.
+  and a typed approval answer skip this half; an option press counts as a mention,
+  and so does a reply in a room thread the bot has answered in (in memory).
 
 An unreadable type (`CHANNEL_TYPE_UNKNOWN`) is treated as a shared channel. A
 mention is detected from the message blocks (`{"type": "user", "user_id": …}`).
 
-**Session identity.** Sessions key on the route: `(direct, user_id)` for a DM with
-the bot, `(forum, conversation_id)` otherwise, and a room turn runs with
-`minimal_context`. Pumble is on the owner-DM roster
-(`CHANNEL_OWNER_DM_NAMESPACES`): its owner comes from the allow-list.
+**Session identity.** Every message is answered in a thread (its own, or a new one
+under it), and each thread is a session: `(direct_topic, "{user_id}:{root}")` in a
+DM, `(forum, "{conversation_id}:{root}")` in a room. Replies, notices and the
+ephemerals follow the thread; a slash command takes it from `threadRootId`. A
+top-level command is answered at the top level and acts on the user's newest thread.
+A DM thread keeps full context; a room turn runs with `minimal_context`. The mirror
+link records the thread and, for a DM thread only, the peer, so a dashboard turn
+reaches a DM thread but never a room. Pumble is on the owner-DM roster
+(`CHANNEL_OWNER_DM_NAMESPACES`).
 
 **Dispatch.** Turns ride the shared `TurnDriver` with `SessionApprovalDecider` over
 `PendingApprovals("pumble")`. Approval buttons carry the request id and nonce, and
-the typed `1`/`2` answers also resolve a prompt. `auto_approve_session` is the shared
-`safety_override` grant. Inbound callbacks are reserved with
+the typed `1`/`2` answers also resolve a prompt. **Trust session** (when
+`trust_permitted()`) also grants the shared per-session Trust (`session_trust`,
+audited as `pumble.trust_session`). `auto_approve_session` is the `safety_override`
+grant or `is_session_trusted`. Inbound callbacks are reserved with
 `admit_inbound_callback`; on a refused admission only a DM in `always` mode is
 spooled. `/kiro stop` and the Stop button claim the governance pure-cancel exemption
 (`_STOP_ALIASES`, mirrored in `_CANCEL_ALIASES`). Mid-turn messages are steer-only.

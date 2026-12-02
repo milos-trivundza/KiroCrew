@@ -29,6 +29,7 @@ from kiro_crew.pumble.renderer import (
     OPTIONS_TEXT,
     PUMBLE_ACTION_APPROVE,
     PUMBLE_ACTION_DENY,
+    PUMBLE_ACTION_TRUST,
     REACTION_DONE,
     REACTION_WORKING,
     PumbleOfferLedger,
@@ -46,6 +47,7 @@ class FakeClient:
         self._direct = direct
         self._deliver = deliver
         self.fail: set[str] = set()
+        self.ephemeral_threads: list[str | None] = []
 
     def _record(self, name: str, *args: Any) -> None:
         self.calls.append((name, args))
@@ -78,12 +80,20 @@ class FakeClient:
         text: str,
         user_id: str,
         blocks: list[dict[str, Any]] | None = None,
+        thread_root_id: str | None = None,
     ) -> str:
         self._record("send_ephemeral", conversation_id, text, user_id, blocks)
+        self.ephemeral_threads.append(thread_root_id)
         return "e-1"
 
-    async def delete_ephemeral(self, conversation_id: str, message_id: str, user_id: str) -> None:
-        self._record("delete_ephemeral", conversation_id, message_id, user_id)
+    async def delete_ephemeral(
+        self,
+        conversation_id: str,
+        message_id: str,
+        user_id: str,
+        thread_root_id: str | None = None,
+    ) -> None:
+        self._record("delete_ephemeral", conversation_id, message_id, user_id, thread_root_id)
 
     async def add_reaction(self, message_id: str, code: str) -> None:
         self._record("add_reaction", message_id, code)
@@ -152,8 +162,12 @@ class TestPromptChoice:
         # The question rides as a block, since blocks suppress the top-level text.
         assert text in _block_text(blocks)
         buttons = _actions(blocks)
-        assert [b["onAction"] for b in buttons] == [PUMBLE_ACTION_APPROVE, PUMBLE_ACTION_DENY]
-        assert [b["value"] for b in buttons] == ["42:nonce-7", "42:nonce-7"]
+        assert [b["onAction"] for b in buttons] == [
+            PUMBLE_ACTION_APPROVE,
+            PUMBLE_ACTION_DENY,
+            PUMBLE_ACTION_TRUST,
+        ]
+        assert [b["value"] for b in buttons] == ["42:nonce-7"] * 3
         assert client.named("send_message") == []
 
     @pytest.mark.asyncio
@@ -161,7 +175,7 @@ class TestPromptChoice:
         client = FakeClient()
         await _renderer(client).on_prompt_choice([], "r-1", tool_title="t")
         (args,) = client.named("send_ephemeral")
-        assert [b["value"] for b in _actions(args[3])] == ["r-1:", "r-1:"]
+        assert [b["value"] for b in _actions(args[3])] == ["r-1:"] * 3
 
     @pytest.mark.asyncio
     async def test_tool_name_falls_back_to_last_tool_then_generic(self) -> None:
@@ -290,7 +304,7 @@ class TestThinkingIndicator:
         names = [c for c, _ in client.calls]
         assert names.count("delete_ephemeral") == 1
         assert names.index("delete_ephemeral") < names.index("send_message")
-        assert client.named("delete_ephemeral") == [("C-conv", "e-1", "U-owner")]
+        assert client.named("delete_ephemeral") == [("C-conv", "e-1", "U-owner", None)]
 
     @pytest.mark.asyncio
     async def test_failed_delete_still_delivers_the_answer(self) -> None:
@@ -387,7 +401,7 @@ class TestOfferSurfaces:
         r = _renderer(client, offers=offers)
         await r.on_text_chunk("Body.\n\n[OPTIONS: A | B]")
         await r.on_done()
-        assert offers.take("C-conv") == ("m-offer", _superseded_text(["A", "B"]))
+        assert offers.take("C-conv:") == ("m-offer", _superseded_text(["A", "B"]))
         assert offers.thread_of("m-offer") == ""
 
     @pytest.mark.asyncio
@@ -500,3 +514,72 @@ class TestLedgerEdges:
     def test_superseded_text_with_no_choices_is_the_heading(self) -> None:
         assert _superseded_text([]) == OPTIONS_SUPERSEDED_TEXT
         assert _superseded_text(["a"]) == f"{OPTIONS_SUPERSEDED_TEXT}\n1. a"
+
+
+class TestPressTargetsRecordTheirThread:
+    """A press names its message, not its thread; the renderer records the thread."""
+
+    @pytest.mark.asyncio
+    async def test_the_approval_prompt_records_its_thread(self) -> None:
+        offers = PumbleOfferLedger()
+
+        await _renderer(FakeClient(), thread="T-1", offers=offers).on_prompt_choice(
+            [], "r-1", tool_title="shell"
+        )
+
+        assert offers.thread_of("e-1") == "T-1"
+
+    @pytest.mark.asyncio
+    async def test_the_thinking_indicator_records_its_thread(self) -> None:
+        offers = PumbleOfferLedger()
+
+        await _renderer(FakeClient(), thread="T-1", offers=offers).on_turn_start()
+
+        assert offers.thread_of("e-1") == "T-1"
+
+
+class TestEphemeralsPostInTheThread:
+    @pytest.mark.asyncio
+    async def test_the_thinking_indicator_posts_in_the_thread(self) -> None:
+        client = FakeClient()
+
+        await _renderer(client, thread="T-1").on_turn_start()
+
+        assert client.ephemeral_threads == ["T-1"]
+
+    @pytest.mark.asyncio
+    async def test_the_approval_prompt_posts_in_the_thread(self) -> None:
+        client = FakeClient()
+
+        await _renderer(client, thread="T-1").on_prompt_choice([], "r-1", tool_title="shell")
+
+        assert client.ephemeral_threads == ["T-1"]
+
+
+class TestThreadIndicatorIsRemoved:
+    @pytest.mark.asyncio
+    async def test_the_answer_deletes_the_indicator_in_its_thread(self) -> None:
+        client = FakeClient()
+        r = _renderer(client, thread="T-1")
+
+        await r.on_turn_start()
+        await r.on_text_chunk("Done.")
+        await r.on_done()
+
+        assert client.named("delete_ephemeral") == [("C-conv", "e-1", "U-owner", "T-1")]
+
+
+class TestTrustButton:
+    @pytest.mark.asyncio
+    async def test_no_trust_button_when_policy_denies_trust(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import kiro_crew.pumble.renderer as rmod
+
+        monkeypatch.setattr(rmod, "trust_permitted", lambda: False)
+        client = FakeClient()
+
+        await _renderer(client).on_prompt_choice([], "r-1", tool_title="t")
+
+        (args,) = client.named("send_ephemeral")
+        assert PUMBLE_ACTION_TRUST not in [b["onAction"] for b in _actions(args[3])]

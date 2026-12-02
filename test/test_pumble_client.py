@@ -679,6 +679,13 @@ class TestEphemeral:
         }
 
     @pytest.mark.asyncio
+    async def test_send_in_a_thread_posts_to_the_thread(self) -> None:
+        async with _serving() as fake, _client(fake) as client:
+            fake.routes[("POST", "/v1/channels/C1/messages/T1")] = (200, {"id": "e-2"})
+            assert await client.send_ephemeral("C1", "t", "U1", thread_root_id="T1") == "e-2"
+        assert fake.requests[0]["json"]["ephemeral"] == {"sendToUsers": ["U1"]}
+
+    @pytest.mark.asyncio
     async def test_send_missing_args(self) -> None:
         async with _serving() as fake, _client(fake) as client:
             assert await client.send_ephemeral("", "t", "U1") == ""
@@ -707,6 +714,13 @@ class TestEphemeral:
             await client.delete_ephemeral("C1", "e-1", "U1")
             await client.delete_ephemeral("C1", "", "U1")
         assert [r["json"] for r in fake.requests] == [{"deleteForUsers": ["U1"]}]
+
+    @pytest.mark.asyncio
+    async def test_delete_in_a_thread_names_the_thread_root(self) -> None:
+        async with _serving() as fake, _client(fake) as client:
+            fake.routes[("DELETE", "/v1/channels/C1/messages/e-1/ephemeral")] = (200, {})
+            await client.delete_ephemeral("C1", "e-1", "U1", thread_root_id="T1")
+        assert fake.requests[0]["json"] == {"deleteForUsers": ["U1"], "threadRootId": "T1"}
 
     @pytest.mark.asyncio
     async def test_delete_failure_raises(self) -> None:

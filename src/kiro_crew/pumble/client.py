@@ -323,6 +323,7 @@ def parse_slash_command_frame(raw: str) -> tuple[PumbleInbound, str] | None:
             user_id=user_id,
             text=f"{command} {argument}".strip(),
             workspace_id=str(payload.get("workspaceId") or ""),
+            thread_root_id=str(payload.get("threadRootId") or ""),
         ),
         correlation_id,
     )
@@ -906,11 +907,12 @@ class PumbleClient:
         text: str,
         user_id: str,
         blocks: list[dict[str, Any]] | None = None,
+        thread_root_id: str | None = None,
     ) -> str:
         """Post a message only *user_id* sees, and that Pumble does not persist.
 
-        The URL is the same as an ordinary post; the ``ephemeral`` envelope is
-        what makes it per-user. Returns the message id, or ``""`` when the
+        The URL is the same as an ordinary post (or thread reply); the
+        ``ephemeral`` envelope is what makes it per-user. Returns the message id, or ``""`` when the
         response carries none -- the caller uses that id to delete it again, so an
         empty return simply means there is nothing to clean up.
         """
@@ -918,6 +920,8 @@ class PumbleClient:
             return ""
         session = await self._ensure_session()
         path = f"/v1/channels/{conversation_id}/messages"
+        if thread_root_id:
+            path = f"{path}/{thread_root_id}"
         body: dict[str, Any] = {"ephemeral": {"sendToUsers": [user_id]}, "text": text}
         if blocks:
             # ``text`` stays populated as the documented fallback: Pumble renders
@@ -938,21 +942,30 @@ class PumbleClient:
             return str(data.get("mId") or data.get("id") or "")
         return ""
 
-    async def delete_ephemeral(self, conversation_id: str, message_id: str, user_id: str) -> None:
+    async def delete_ephemeral(
+        self,
+        conversation_id: str,
+        message_id: str,
+        user_id: str,
+        thread_root_id: str | None = None,
+    ) -> None:
         """Remove an ephemeral message from *user_id*'s view.
 
         ``deleteForUsers`` must be non-empty -- Pumble has no "delete for
         everyone" form for an ephemeral message, because it was only ever
-        addressed to specific users.
+        addressed to specific users. A thread reply also needs ``threadRootId``.
         """
         if not conversation_id or not message_id or not user_id:
             return
         session = await self._ensure_session()
         path = f"/v1/channels/{conversation_id}/messages/{message_id}/ephemeral"
+        body: dict[str, Any] = {"deleteForUsers": [user_id]}
+        if thread_root_id:
+            body["threadRootId"] = thread_root_id
         async with session.delete(
             f"{self._api_base}{path}",
             headers=self._headers(),
-            json={"deleteForUsers": [user_id]},
+            json=body,
         ) as resp:
             if not 200 <= resp.status < 300:
                 raise aiohttp.ClientError(f"ephemeral delete failed: http={resp.status}")

@@ -149,7 +149,7 @@ class TestStop:
 
         assert len(stops) == 1
         assert stops[0]["owner"] == owner_token("pumble", (OWNER,))
-        assert stops[0]["session_key"] == f"pumble:kirocrew:direct:{OWNER}"
+        assert stops[0]["session_key"] == f"pumble:kirocrew:direct_topic:{OWNER}:m-in"
 
     @pytest.mark.asyncio
     async def test_the_stop_reply_is_sent_once(
@@ -262,7 +262,11 @@ class TestAgentCommand:
 
         await dispatcher.handle_message(_msg(BOT_DM, "/kiro agent Reviewer"))
 
-        assert seen == {"route": ("direct", OWNER), "arg": "Reviewer", "prefix": "/kiro "}
+        assert seen == {
+            "route": ("direct_topic", f"{OWNER}:m-in"),
+            "arg": "Reviewer",
+            "prefix": "/kiro ",
+        }
         assert dispatcher.client.sent == [(BOT_DM, "agent reply")]
 
 
